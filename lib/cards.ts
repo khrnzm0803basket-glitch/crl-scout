@@ -85,3 +85,14 @@ export function avgElixir(keys: string[]): number | null {
   if (xs.length === 0) return null;
   return Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10;
 }
+
+const RARITY_ORDER = ["common", "rare", "epic", "legendary", "champion"];
+function rarityRank(key: string): number {
+  const r = RARITY_ORDER.indexOf((byKey.get(baseKey(key))?.rarity ?? "").toLowerCase());
+  return r < 0 ? RARITY_ORDER.length : r;
+}
+/** レア度順（ノーマル→レア→エピック→ウルトラレア→チャンピオン）、同じレア度はエリクサーの安い順 */
+export function sortByRarity(keys: string[]): string[] {
+  const el = (k: string) => byKey.get(baseKey(k))?.elixir ?? 99;
+  return [...keys].sort((a, b) => rarityRank(a) - rarityRank(b) || el(a) - el(b) || cardName(a).localeCompare(cardName(b)));
+}
