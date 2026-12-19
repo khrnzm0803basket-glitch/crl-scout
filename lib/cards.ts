@@ -92,7 +92,10 @@ function rarityRank(key: string): number {
   return r < 0 ? RARITY_ORDER.length : r;
 }
 /** レア度順（ノーマル→レア→エピック→ウルトラレア→チャンピオン）、同じレア度はエリクサーの安い順 */
-export function sortByRarity(keys: string[]): string[] {
+export function compareRarity(a: string, b: string): number {
   const el = (k: string) => byKey.get(baseKey(k))?.elixir ?? 99;
-  return [...keys].sort((a, b) => rarityRank(a) - rarityRank(b) || el(a) - el(b) || cardName(a).localeCompare(cardName(b)));
+  return rarityRank(a) - rarityRank(b) || el(a) - el(b) || cardName(a).localeCompare(cardName(b));
+}
+export function sortByRarity(keys: string[]): string[] {
+  return [...keys].sort(compareRarity);
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { CardImg } from "@/components/CardImg";
-import { allCards, baseKey, cardByKey, variantOf, withVariant } from "@/lib/cards";
+import { allCards, baseKey, cardByKey, compareRarity, sortByRarity, variantOf, withVariant } from "@/lib/cards";
 import type { Variant } from "@/lib/types";
 
 /** デッキ8枚の入力。rank の順にカードを並べ、used のカードは暗くする（同じマッチで使用済み） */
@@ -12,12 +12,12 @@ export function DeckPicker({ value, onChange, rank = [], used = new Set<string>(
     const s = q.trim().toLowerCase();
     return allCards()
       .filter((c) => !s || c.name.toLowerCase().includes(s) || c.key.includes(s))
-      .sort((a, b) => (r.get(a.key) ?? 999) - (r.get(b.key) ?? 999) || a.name.localeCompare(b.name));
+      .sort((a, b) => (r.get(a.key) ?? 999) - (r.get(b.key) ?? 999) || compareRarity(a.key, b.key));
   }, [rank, q]);
   const inDeck = new Set(value.map(baseKey));
   const toggle = (k: string) => {
     const b = baseKey(k);
-    onChange(inDeck.has(b) ? value.filter((x) => baseKey(x) !== b) : value.length < 8 ? [...value, b] : value);
+    onChange(inDeck.has(b) ? value.filter((x) => baseKey(x) !== b) : value.length < 8 ? sortByRarity([...value, b]) : value);
     setQ("");
   };
   const setVariant = (i: number, v: Variant) => onChange(value.map((x, j) => (j === i ? withVariant(x, variantOf(x) === v ? "normal" : v) : x)));
@@ -60,7 +60,7 @@ export function CardChooser({ from, value, onChange }: { from: string[]; value: 
   const on = new Set(value.map(baseKey));
   return (
     <div className="deck">
-      {from.map((k) => (
+      {sortByRarity(from).map((k) => (
         <CardImg key={k} k={k} size={42} dim={!on.has(baseKey(k))} onClick={() => onChange(on.has(baseKey(k)) ? value.filter((x) => baseKey(x) !== baseKey(k)) : [...value, baseKey(k)])} />
       ))}
     </div>

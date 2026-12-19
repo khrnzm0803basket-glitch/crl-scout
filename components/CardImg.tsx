@@ -1,5 +1,5 @@
 "use client";
-import { cardIcon, cardName, variantOf } from "@/lib/cards";
+import { cardIcon, cardName, sortByRarity, variantOf } from "@/lib/cards";
 
 const VARIANT_LABEL = { normal: "", evo: "進化", hero: "ヒーロー" } as const;
 
@@ -19,7 +19,7 @@ export function CardImg({ k, size = 48, dim = false, onClick, badge }: { k: stri
 export function Deck({ cards, size = 40 }: { cards: string[]; size?: number }) {
   return (
     <div className="deck">
-      {cards.map((k) => (
+      {sortByRarity(cards).map((k) => (
         <CardImg key={k} k={k} size={size} />
       ))}
       {Array.from({ length: Math.max(0, 8 - cards.length) }, (_, i) => (
