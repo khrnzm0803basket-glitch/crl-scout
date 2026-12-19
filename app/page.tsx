@@ -32,6 +32,7 @@ export default function Dashboard() {
         <h1>CRL 相手情報</h1>
         {state.mock && <span className="badge">サンプルデータ表示中（APIキー未設定）</span>}
         <span style={{ flex: 1 }} />
+        <a href="/records">選手データ・傾向分析</a>
         <a href="/input" target="_blank">スマホ入力画面を開く</a>
       </div>
       <div className="layout">

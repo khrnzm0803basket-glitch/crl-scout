@@ -4,3 +4,4 @@ node_modules
 data/db.json
 next-env.d.ts
 *.tsbuildinfo
+data/records.json
