@@ -89,3 +89,21 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; }
 .draft-deck { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 4px 0; }
 .draft-combo { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; }
 @media (max-width: 900px) { .draft-cols { grid-template-columns: 1fr; } .draft-game { grid-template-columns: 1fr; } }
+/* 選手データ・傾向分析（/records） */
+.top { flex-wrap: wrap; }
+.picker { display: flex; flex-direction: column; gap: 8px; }
+.picker .slots { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; max-width: 520px; }
+.picker .slots .card, .picker .grid .card { width: 100% !important; }
+.picker .slots .card.empty { aspect-ratio: 1 / 1.2; height: auto !important; }
+.picker .variants { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; max-width: 520px; }
+.picker .variants button { font-size: 10px; padding: 2px 0; border-radius: 4px; border: 1px solid var(--line); background: transparent; }
+.picker .variants button.evo { border-color: #9b4dff; background: #3a2160; }
+.picker .variants button.hero { border-color: #e0a100; background: #4a3a08; }
+.picker .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 4px; max-height: 46vh; overflow-y: auto; }
+.picker input[type=search] { width: 100%; font-size: 16px; padding: 10px; }
+.m-like .big { padding: 12px; font-size: 16px; flex: 1; }
+@media (max-width: 800px) {
+  .layout { padding: 8px; gap: 8px; }
+  .game { grid-template-columns: 1fr !important; }
+  table { display: block; overflow-x: auto; }
+}

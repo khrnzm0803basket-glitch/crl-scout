@@ -1,0 +1,197 @@
+// 記録データからの集計（担当選手の振り返りとプロ選手の傾向）。画面側で計算する。
+import { baseKey, cardName } from "./cards";
+import type { MatchKind, RecordMatch, RecordsDB } from "./records";
+
+// デッキの型は勝ち筋カードで決める。上にあるほど優先（推測の並び。運用で直す）
+export const WIN_CONDITIONS = [
+  "golem", "lava-hound", "electro-giant", "elixir-golem", "giant", "goblin-giant", "royal-giant", "three-musketeers",
+  "x-bow", "mortar", "graveyard", "goblin-drill", "balloon", "royal-hogs", "hog-rider", "ram-rider", "battle-ram",
+  "miner", "goblin-barrel", "wall-breakers", "skeleton-barrel", "sparky", "mega-knight", "pekka", "giant-skeleton",
+  "royal-recruits", "elite-barbarians",
+];
+
+export function archetypeOf(deck: string[]): string {
+  const keys = new Set(deck.map(baseKey));
+  return WIN_CONDITIONS.find((w) => keys.has(w)) ?? "other";
+}
+export function archetypeLabel(a: string): string {
+  return a === "other" ? "その他" : `${cardName(a)}`;
+}
+
+/** 選手から見た1戦（ourTag 側でも oppTag 側でも、その選手が「自分」になるようにそろえる） */
+export type PGame = {
+  matchId: string;
+  kind: MatchKind;
+  date: string;
+  format: 3 | 5;
+  n: number;
+  oppTag: string;
+  myDeck: string[];
+  oppDeck: string[];
+  result: "win" | "loss" | null;
+  myArch: string;
+  oppArch: string;
+  hardCards: string[]; // 自分にとってきつかった相手カード
+  keyCards: string[]; // 刺さった自分のカード
+  scoreBefore: [number, number]; // この試合の前のマッチスコア（自分-相手）
+  prevResult: "win" | "loss" | null; // 直前の試合の結果
+  prevOppArch: string | null; // 直前の試合の相手の型
+};
+
+export function gamesOf(db: RecordsDB, tag: string, kinds: MatchKind[]): PGame[] {
+  const out: PGame[] = [];
+  const ms = db.matches.filter((m) => kinds.includes(m.kind) && (m.ourTag === tag || m.oppTag === tag));
+  for (const m of ms) out.push(...flatten(m, m.ourTag === tag));
+  return out;
+}
+
+function flatten(m: RecordMatch, asOur: boolean): PGame[] {
+  const games = [...m.games].sort((a, b) => a.n - b.n);
+  let w = 0;
+  let l = 0;
+  const res: PGame[] = [];
+  games.forEach((g, i) => {
+    const myDeck = asOur ? g.ourDeck : g.oppDeck;
+    const oppDeck = asOur ? g.oppDeck : g.ourDeck;
+    const result = g.result === null ? null : asOur ? g.result : g.result === "win" ? "loss" : "win";
+    const prev = res.at(-1);
+    res.push({
+      matchId: m.id,
+      kind: m.kind,
+      date: m.date,
+      format: m.format,
+      n: g.n,
+      oppTag: asOur ? m.oppTag : m.ourTag,
+      myDeck,
+      oppDeck,
+      result,
+      myArch: archetypeOf(myDeck),
+      oppArch: archetypeOf(oppDeck),
+      // きつかった・刺さったカードは記録の主役（ourTag）側の視点なので、主役のときだけ使う
+      hardCards: asOur ? g.hardCards ?? [] : [],
+      keyCards: asOur ? g.keyCards ?? [] : [],
+      scoreBefore: [w, l],
+      prevResult: prev ? prev.result : null,
+      prevOppArch: prev ? prev.oppArch : null,
+    });
+    if (result === "win") w++;
+    else if (result === "loss") l++;
+    void i;
+  });
+  return res;
+}
+
+export type Tally = { key: string; games: number; wins: number; decided: number };
+const rate = (t: { wins: number; decided: number }) => (t.decided ? t.wins / t.decided : null);
+export const winRate = rate;
+
+function tally(games: PGame[], keyOf: (g: PGame) => string[]): Tally[] {
+  const m = new Map<string, Tally>();
+  for (const g of games) {
+    for (const k of new Set(keyOf(g))) {
+      const t = m.get(k) ?? { key: k, games: 0, wins: 0, decided: 0 };
+      t.games++;
+      if (g.result) t.decided++;
+      if (g.result === "win") t.wins++;
+      m.set(k, t);
+    }
+  }
+  return [...m.values()].sort((a, b) => b.games - a.games || (rate(b) ?? 0) - (rate(a) ?? 0));
+}
+
+function count(xs: string[]): { key: string; count: number }[] {
+  const m = new Map<string, number>();
+  for (const x of xs) m.set(x, (m.get(x) ?? 0) + 1);
+  return [...m.entries()].map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count);
+}
+
+export type ArchReport = Tally & {
+  hard: { key: string; count: number }[];
+  strong: { key: string; count: number }[];
+  vs: Tally[]; // 相手の型ごとの成績
+};
+
+export type PlayerReport = {
+  games: number;
+  played: number; // デッキを記録した試合数
+  matches: number;
+  matchWins: number;
+  wins: number;
+  decided: number;
+  cards: Tally[]; // カード採用率（通常・進化・ヒーローは同じカード）
+  decks: (Tally & { deck: string[] })[]; // 同じ8枚のデッキ
+  archetypes: ArchReport[];
+  oppHard: { key: string; count: number }[]; // 全体できつかった相手カード
+  byGameNo: { n: number; games: number; archs: Tally[] }[]; // 何戦目にどの型を出すか
+  afterWin: Tally[]; // 勝った直後に出した型
+  afterLoss: Tally[]; // 負けた直後に出した型
+  decider: Tally[]; // 最終戦（1-1 / 2-2）で出した型
+  winConByGame: { key: string; byN: number[]; total: number }[]; // 勝ち筋カードを何戦目に使ったか
+  recent: PGame[];
+};
+
+export function report(games: PGame[]): PlayerReport {
+  const decided = games.filter((g) => g.result).length;
+  const wins = games.filter((g) => g.result === "win").length;
+  const matchIds = [...new Set(games.map((g) => g.matchId))];
+  const matchWins = matchIds.filter((id) => {
+    const gs = games.filter((g) => g.matchId === id);
+    const w = gs.filter((g) => g.result === "win").length;
+    return w >= Math.ceil(gs[0].format / 2);
+  }).length;
+
+  const deckKey = (d: string[]) => d.map(baseKey).sort().join(",");
+  const decks = tally(games.filter((g) => g.myDeck.length === 8), (g) => [deckKey(g.myDeck)]).map((t) => ({
+    ...t,
+    deck: games.find((g) => g.myDeck.length === 8 && deckKey(g.myDeck) === t.key)!.myDeck,
+  }));
+
+  const archs = tally(games.filter((g) => g.myDeck.length), (g) => [g.myArch]).map((t) => {
+    const gs = games.filter((g) => g.myArch === t.key);
+    return {
+      ...t,
+      hard: count(gs.flatMap((g) => g.hardCards.map(baseKey))),
+      strong: count(gs.flatMap((g) => g.keyCards.map(baseKey))),
+      vs: tally(gs.filter((g) => g.oppDeck.length), (g) => [g.oppArch]),
+    };
+  });
+
+  const maxN = Math.max(0, ...games.map((g) => g.n));
+  const byGameNo = Array.from({ length: maxN }, (_, i) => {
+    const gs = games.filter((g) => g.n === i + 1 && g.myDeck.length);
+    return { n: i + 1, games: gs.length, archs: tally(gs, (g) => [g.myArch]) };
+  });
+
+  const wcCount = new Map<string, number[]>();
+  for (const g of games) {
+    for (const k of new Set(g.myDeck.map(baseKey))) {
+      if (!WIN_CONDITIONS.includes(k)) continue;
+      const arr = wcCount.get(k) ?? Array.from({ length: 5 }, () => 0);
+      if (g.n >= 1 && g.n <= 5) arr[g.n - 1]++;
+      wcCount.set(k, arr);
+    }
+  }
+  const winConByGame = [...wcCount.entries()]
+    .map(([key, byN]) => ({ key, byN, total: byN.reduce((a, b) => a + b, 0) }))
+    .sort((a, b) => b.total - a.total);
+
+  const played = games.filter((g) => g.myDeck.length);
+  return {
+    games: games.length,
+    played: played.length,
+    matches: matchIds.length,
+    matchWins,
+    wins,
+    decided,
+    cards: tally(played, (g) => g.myDeck.map(baseKey)),
+    decks,
+    archetypes: archs,
+    oppHard: count(games.flatMap((g) => g.hardCards.map(baseKey))),
+    byGameNo,
+    afterWin: tally(played.filter((g) => g.prevResult === "win"), (g) => [g.myArch]),
+    afterLoss: tally(played.filter((g) => g.prevResult === "loss"), (g) => [g.myArch]),
+    decider: tally(played.filter((g) => g.n === g.format && g.scoreBefore[0] === g.scoreBefore[1]), (g) => [g.myArch]),
+    winConByGame,
+    recent: [...games].sort((a, b) => b.date.localeCompare(a.date) || b.n - a.n).slice(0, 30),
+  };
+}

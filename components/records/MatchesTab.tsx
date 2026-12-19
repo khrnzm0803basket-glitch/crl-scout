@@ -1,0 +1,259 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { Deck } from "@/components/CardImg";
+import { baseKey, cardName } from "@/lib/cards";
+import { matchScore, type MatchKind, type RecordGame, type RecordMatch } from "@/lib/records";
+import { gamesOf, report } from "@/lib/recordAnalysis";
+import { act, playerLabel, KIND_LABEL, type RecordsState } from "./useRecords";
+import { DeckPicker, CardChooser } from "./DeckPicker";
+
+const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10); // 日本時間の日付
+
+export function MatchesTab({ db, refresh }: { db: RecordsState; refresh: () => void }) {
+  const [sel, setSel] = useState<string | null>(null);
+  const sorted = useMemo(
+    () => [...db.matches].sort((a, b) => (a.status === b.status ? b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) : a.status === "live" ? -1 : 1)),
+    [db.matches],
+  );
+  const current = db.matches.find((m) => m.id === sel) ?? sorted.find((m) => m.status === "live") ?? null;
+
+  return (
+    <div className="layout">
+      <aside className="panel stack" style={{ gap: 12 }}>
+        <NewMatch db={db} onCreated={(id) => { setSel(id); refresh(); }} />
+        <div>
+          <h2>マッチ一覧</h2>
+          {sorted.length === 0 && <p className="muted">まだ記録がありません。</p>}
+          <ul className="plist">
+            {sorted.map((m) => {
+              const s = matchScore(m);
+              return (
+                <li key={m.id} className={current?.id === m.id ? "active" : ""} onClick={() => setSel(m.id)}>
+                  <span>
+                    {playerLabel(db, m.ourTag)} vs {playerLabel(db, m.oppTag)}
+                    <br />
+                    <span className="muted" style={{ fontSize: 11 }}>
+                      {m.date} ・{KIND_LABEL[m.kind]}{m.event ? ` ・${m.event}` : ""} ・BO{m.format}
+                    </span>
+                  </span>
+                  <span className="row" style={{ gap: 4 }}>
+                    {m.status === "live" && <span className="cur">試合中</span>}
+                    <b>{s.wins}-{s.losses}</b>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </aside>
+      <main className="stack">{current ? <MatchDetail key={current.id} db={db} m={current} refresh={refresh} /> : <p className="muted">左の「新しいマッチ」から始めてください。</p>}</main>
+    </div>
+  );
+}
+
+function NewMatch({ db, onCreated }: { db: RecordsState; onCreated: (id: string) => void }) {
+  const own = db.players.filter((p) => p.side !== "opponent");
+  const [ourTag, setOur] = useState("");
+  const [oppTag, setOpp] = useState("");
+  const [kind, setKind] = useState<MatchKind>("practice");
+  const [format, setFormat] = useState<3 | 5>(3);
+  const [event, setEvent] = useState("");
+  const [round, setRound] = useState("");
+  const [date, setDate] = useState(today());
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!ourTag && own[0]) setOur(own[0].tag);
+  }, [own, ourTag]);
+  const create = async () => {
+    setErr(null);
+    try {
+      const r = await act({ action: "createMatch", ourTag, oppTag, kind, format, event, round, date });
+      onCreated(r.created);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <h2>新しいマッチ</h2>
+      <label className="muted">記録する選手</label>
+      <select value={ourTag} onChange={(e) => setOur(e.target.value)}>
+        <option value="">選ぶ</option>
+        {db.players.map((p) => <option key={p.tag} value={p.tag}>{p.name ?? p.tag}</option>)}
+      </select>
+      <label className="muted">対戦相手</label>
+      <select value={oppTag} onChange={(e) => setOpp(e.target.value)}>
+        <option value="">選ぶ</option>
+        {db.players.filter((p) => p.tag !== ourTag).map((p) => <option key={p.tag} value={p.tag}>{p.name ?? p.tag}{p.team ? `（${p.team}）` : ""}</option>)}
+      </select>
+      <div className="chips">
+        <button className={`chip ${kind === "practice" ? "on" : ""}`} onClick={() => setKind("practice")}>練習</button>
+        <button className={`chip ${kind === "tournament" ? "on" : ""}`} onClick={() => setKind("tournament")}>大会</button>
+        <span style={{ width: 8 }} />
+        <button className={`chip ${format === 3 ? "on" : ""}`} onClick={() => setFormat(3)}>BO3</button>
+        <button className={`chip ${format === 5 ? "on" : ""}`} onClick={() => setFormat(5)}>BO5</button>
+      </div>
+      {kind === "tournament" && (
+        <div className="row" style={{ gap: 6 }}>
+          <input placeholder="大会名" value={event} onChange={(e) => setEvent(e.target.value)} style={{ flex: 2, minWidth: 0 }} />
+          <input placeholder="ラウンド" value={round} onChange={(e) => setRound(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+        </div>
+      )}
+      <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      <button className="btn" onClick={create} disabled={!ourTag || !oppTag}>マッチを始める</button>
+      {db.players.length < 2 && <p className="muted" style={{ margin: 0 }}>先に「選手」タブで両方の選手を登録してください。</p>}
+      {err && <span className="err">{err}</span>}
+    </div>
+  );
+}
+
+function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; refresh: () => void }) {
+  const s = matchScore(m);
+  const [editN, setEditN] = useState<number | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const nextN = m.games.length + 1;
+  const canAdd = nextN <= m.format && m.status === "live";
+  const editing = editN ?? (canAdd ? nextN : null);
+
+  const fetchGame = async (n: number) => {
+    setMsg("APIから探しています…");
+    try {
+      const res = await fetch("/api/records/fetch-game", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matchId: m.id, n }) });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error);
+      setMsg(`第${n}試合をAPIで補完しました`);
+      refresh();
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+
+  return (
+    <>
+      <section className="panel">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <h2 style={{ margin: 0 }}>
+            {playerLabel(db, m.ourTag)} vs {playerLabel(db, m.oppTag)}　<span className={s.wins > s.losses ? "res-win" : s.wins < s.losses ? "res-loss" : ""}>{s.wins}-{s.losses}</span>
+          </h2>
+          <span className="row" style={{ gap: 6 }}>
+            <span className="muted">{m.date} ・{KIND_LABEL[m.kind]}{m.event ? ` ・${m.event}` : ""}{m.round ? ` ${m.round}` : ""} ・BO{m.format}</span>
+            {m.status === "live" ? (
+              <button className="btn ghost small" onClick={() => act({ action: "updateMatch", id: m.id, status: "done" }).then(refresh)}>マッチを終える</button>
+            ) : (
+              <button className="btn ghost small" onClick={() => act({ action: "updateMatch", id: m.id, status: "live" }).then(refresh)}>試合中に戻す</button>
+            )}
+            <button className="btn ghost small" onClick={() => confirm("このマッチを削除しますか？") && act({ action: "deleteMatch", id: m.id }).then(refresh)}>削除</button>
+          </span>
+        </div>
+        {m.games.length === 0 && <p className="muted">まだ試合がありません。</p>}
+        {m.games.map((g) => (
+          <div key={g.n} className="game" style={{ gridTemplateColumns: "70px 1fr auto" }}>
+            <div>
+              <b>第{g.n}試合</b>
+              <br />
+              <span className={g.result === "win" ? "res-win" : g.result === "loss" ? "res-loss" : "muted"}>{g.result === "win" ? "勝ち" : g.result === "loss" ? "負け" : "結果なし"}</span>
+              {g.ourCrowns !== undefined && <span className="muted"> {g.ourCrowns}-{g.oppCrowns}</span>}
+            </div>
+            <div className="stack" style={{ gap: 4 }}>
+              <div className="row" style={{ gap: 6 }}><span className="muted" style={{ width: 36 }}>自分</span><Deck cards={g.ourDeck} size={34} /></div>
+              <div className="row" style={{ gap: 6 }}><span className="muted" style={{ width: 36 }}>相手</span><Deck cards={g.oppDeck} size={34} /></div>
+              {(g.hardCards?.length || g.keyCards?.length || g.memo) && (
+                <span className="muted" style={{ fontSize: 12 }}>
+                  {g.hardCards?.length ? `きつかった: ${g.hardCards.map(nameOf).join("、")}　` : ""}
+                  {g.keyCards?.length ? `刺さった: ${g.keyCards.map(nameOf).join("、")}　` : ""}
+                  {g.memo ?? ""}
+                </span>
+              )}
+            </div>
+            <div className="stack" style={{ gap: 4 }}>
+              <button className="btn ghost small" onClick={() => setEditN(g.n)}>直す</button>
+              <button className="btn ghost small" onClick={() => fetchGame(g.n)} title="試合後、公式APIのバトルログからデッキとクラウンを入れる">APIで補完</button>
+              <button className="btn ghost small" onClick={() => confirm(`第${g.n}試合を削除しますか？`) && act({ action: "deleteGame", matchId: m.id, n: g.n }).then(refresh)}>削除</button>
+            </div>
+          </div>
+        ))}
+        {msg && <p className="muted">{msg}</p>}
+        {!canAdd && editN === null && m.status === "live" && <p className="muted">BO{m.format}の試合数に達しました。</p>}
+      </section>
+      {editing !== null && (
+        <GameEditor
+          key={`${m.id}-${editing}`}
+          db={db}
+          m={m}
+          n={editing}
+          onDone={() => { setEditN(null); refresh(); }}
+          onCancel={editN !== null ? () => setEditN(null) : undefined}
+        />
+      )}
+    </>
+  );
+}
+
+const nameOf = (k: string) => cardName(k);
+
+function GameEditor({ db, m, n, onDone, onCancel }: { db: RecordsState; m: RecordMatch; n: number; onDone: () => void; onCancel?: () => void }) {
+  const prev: RecordGame | undefined = m.games.find((g) => g.n === n);
+  const [side, setSide] = useState<"opp" | "our">("opp");
+  const [oppDeck, setOppDeck] = useState<string[]>(prev?.oppDeck ?? []);
+  const [ourDeck, setOurDeck] = useState<string[]>(prev?.ourDeck ?? []);
+  const [result, setResult] = useState<RecordGame["result"]>(prev?.result ?? null);
+  const [hard, setHard] = useState<string[]>(prev?.hardCards ?? []);
+  const [key, setKey] = useState<string[]>(prev?.keyCards ?? []);
+  const [memo, setMemo] = useState(prev?.memo ?? "");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  // 同じマッチの他の試合で使ったカード（重複禁止ルール）
+  const others = m.games.filter((g) => g.n !== n);
+  const usedOpp = new Set(others.flatMap((g) => g.oppDeck.map(baseKey)));
+  const usedOur = new Set(others.flatMap((g) => g.ourDeck.map(baseKey)));
+  // それぞれの選手がよく使うカードを先頭に
+  const rankOpp = useMemo(() => report(gamesOf(db, m.oppTag, ["practice", "tournament"])).cards.map((c) => c.key), [db, m.oppTag]);
+  const rankOur = useMemo(() => report(gamesOf(db, m.ourTag, ["practice", "tournament"])).cards.map((c) => c.key), [db, m.ourTag]);
+
+  const save = async () => {
+    setSaving(true);
+    setErr(null);
+    try {
+      await act({ action: "setGame", matchId: m.id, n, game: { oppDeck, ourDeck, result, hardCards: hard, keyCards: key, memo } });
+      onDone();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="panel m-like stack" style={{ gap: 10 }}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h2 style={{ margin: 0 }}>第{n}試合{prev ? "を直す" : "を入力"}</h2>
+        {onCancel && <button className="btn ghost small" onClick={onCancel}>やめる</button>}
+      </div>
+      <div className="chips">
+        <button className={`chip ${side === "opp" ? "on" : ""}`} onClick={() => setSide("opp")}>相手のデッキ {oppDeck.length}/8</button>
+        <button className={`chip ${side === "our" ? "on" : ""}`} onClick={() => setSide("our")}>自分のデッキ {ourDeck.length}/8</button>
+      </div>
+      {side === "opp" ? (
+        <DeckPicker value={oppDeck} onChange={setOppDeck} rank={rankOpp} used={usedOpp} />
+      ) : (
+        <DeckPicker value={ourDeck} onChange={setOurDeck} rank={rankOur} used={usedOur} />
+      )}
+      <div className="row">
+        <button className={`btn win big ${result === "win" ? "selected" : ""}`} onClick={() => setResult(result === "win" ? null : "win")}>{playerLabel(db, m.ourTag)} 勝ち</button>
+        <button className={`btn loss big ${result === "loss" ? "selected" : ""}`} onClick={() => setResult(result === "loss" ? null : "loss")}>{playerLabel(db, m.ourTag)} 負け</button>
+      </div>
+      <div>
+        <h3>きつかった相手のカード</h3>
+        <CardChooser from={oppDeck} value={hard} onChange={setHard} />
+        <h3>刺さった自分のカード</h3>
+        <CardChooser from={ourDeck} value={key} onChange={setKey} />
+        <h3>メモ</h3>
+        <input style={{ width: "100%" }} placeholder="一言（任意）" value={memo} onChange={(e) => setMemo(e.target.value)} />
+      </div>
+      <button className="btn big" disabled={saving || (oppDeck.length === 0 && ourDeck.length === 0)} onClick={save}>{saving ? "保存中…" : "保存"}</button>
+      <p className="muted" style={{ margin: 0 }}>相手のデッキだけ先に保存して、結果や自分のデッキは後から「直す」か「APIで補完」で入れても大丈夫です。</p>
+      {err && <span className="err">{err}</span>}
+    </section>
+  );
+}

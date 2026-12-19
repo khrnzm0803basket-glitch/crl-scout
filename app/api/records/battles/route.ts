@@ -1,0 +1,68 @@
+// 選手のバトルログから1対1の対戦を取り、同じ相手と続けて行った試合をまとめて返す（練習の取り込み用）
+import { NextResponse } from "next/server";
+import { readRecords } from "@/lib/recordStore";
+import { normalizeTag } from "@/lib/store";
+import { getBattlelog, loadCards, parseBattleTime } from "@/lib/crApi";
+import { keyFromApiCard } from "@/lib/cards";
+
+export const dynamic = "force-dynamic";
+
+export type ImportBattle = {
+  battleTime: string;
+  type: string;
+  oppTag: string;
+  oppName: string;
+  ourDeck: string[];
+  oppDeck: string[];
+  ourCrowns: number;
+  oppCrowns: number;
+  imported: boolean;
+};
+export type ImportGroup = { oppTag: string; oppName: string; battles: ImportBattle[] };
+
+const GAP_MS = 30 * 60_000; // 同じ相手との試合がこの間隔以内なら同じマッチとみなす（推測）
+
+export async function GET(req: Request) {
+  const sp = new URL(req.url).searchParams;
+  const tag = normalizeTag(sp.get("tag") ?? "");
+  const types = (sp.get("types") ?? "clanMate,friendly").split(",").filter(Boolean);
+  let log;
+  try {
+    await loadCards();
+    log = await getBattlelog(tag, true);
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 502 });
+  }
+  const db = await readRecords();
+  const used = new Set(db.matches.filter((m) => m.ourTag === tag).flatMap((m) => m.games.map((g) => g.battleTime).filter(Boolean)));
+
+  const battles: ImportBattle[] = log
+    .filter((b) => b.team?.length === 1 && b.opponent?.length === 1 && (types.length === 0 || types.includes(b.type)))
+    .map((b) => {
+      const me = b.team[0];
+      const op = b.opponent[0];
+      const t = parseBattleTime(b.battleTime).toISOString();
+      return {
+        battleTime: t,
+        type: b.type,
+        oppTag: normalizeTag(op.tag),
+        oppName: op.name,
+        ourDeck: me.cards.map(keyFromApiCard),
+        oppDeck: op.cards.map(keyFromApiCard),
+        ourCrowns: me.crowns,
+        oppCrowns: op.crowns,
+        imported: used.has(t),
+      };
+    })
+    .sort((a, b) => a.battleTime.localeCompare(b.battleTime));
+
+  const groups: ImportGroup[] = [];
+  for (const b of battles) {
+    const last = groups.at(-1);
+    const prev = last?.battles.at(-1);
+    if (last && prev && last.oppTag === b.oppTag && Date.parse(b.battleTime) - Date.parse(prev.battleTime) <= GAP_MS) last.battles.push(b);
+    else groups.push({ oppTag: b.oppTag, oppName: b.oppName, battles: [b] });
+  }
+  groups.reverse(); // 新しい順
+  return NextResponse.json({ groups });
+}
