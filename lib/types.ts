@@ -1,0 +1,58 @@
+export type Card = {
+  key: string;
+  name: string;
+  elixir: number;
+  type: string;
+  rarity: string;
+  id: number;
+};
+
+export type Player = {
+  tag: string; // "#" なしの大文字
+  name?: string;
+  team?: string;
+  addedAt: string;
+};
+
+export type GameResult = "win" | "loss" | null; // 自チームから見た勝敗
+
+export type Game = {
+  id: string;
+  deck: string[]; // 相手のカードkey（最大8）
+  result: GameResult;
+  ourCrowns?: number;
+  oppCrowns?: number;
+  createdAt: string;
+  source: "manual" | "api";
+};
+
+export type Match = {
+  id: string;
+  opponentTag: string | null;
+  noRepeatRule: boolean; // 前の試合で使ったカードは使えないルール
+  games: Game[];
+  startedAt: string;
+};
+
+export type DB = {
+  players: Player[];
+  match: Match;
+  history: Match[];
+  updatedAt: string;
+};
+
+// 公式APIのバトルログ（使う部分のみ）
+export type ApiBattle = {
+  type: string;
+  battleTime: string; // 20261219T150000.000Z
+  gameMode?: { id: number; name: string };
+  team: ApiBattlePlayer[];
+  opponent: ApiBattlePlayer[];
+};
+
+export type ApiBattlePlayer = {
+  tag: string;
+  name: string;
+  crowns: number;
+  cards: { id: number; name: string; level?: number; evolutionLevel?: number }[];
+};

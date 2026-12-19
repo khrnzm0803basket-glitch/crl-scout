@@ -1,0 +1,134 @@
+"use client";
+import { useMemo, useState } from "react";
+import { useSharedState, useAnalysis, post } from "@/components/client";
+import { CardImg } from "@/components/CardImg";
+import { CARDS } from "@/lib/cards";
+import type { GameResult } from "@/lib/types";
+
+export default function MobileInput() {
+  const { state, refresh } = useSharedState(3000);
+  const [deck, setDeck] = useState<string[]>([]);
+  const [q, setQ] = useState("");
+  const [result, setResult] = useState<GameResult>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const match = state?.match;
+  const { data } = useAnalysis(match?.opponentTag ?? null);
+
+  // 他の試合で使ったカード
+  const usedElsewhere = useMemo(
+    () => new Set((match?.games ?? []).filter((g) => g.id !== editing).flatMap((g) => g.deck)),
+    [match, editing],
+  );
+
+  // 相手がよく使うカードを先頭に並べる
+  const ordered = useMemo(() => {
+    const rank = new Map((data?.cardUsage ?? []).map((c, i) => [c.key, i]));
+    const s = q.trim().toLowerCase();
+    return CARDS.filter((c) => !s || c.name.toLowerCase().includes(s) || c.key.includes(s)).sort(
+      (a, b) => (rank.get(a.key) ?? 999) - (rank.get(b.key) ?? 999) || a.name.localeCompare(b.name),
+    );
+  }, [data, q]);
+
+  if (!state || !match) return <p style={{ padding: 16 }}>読み込み中…</p>;
+
+  const toggle = (k: string) => {
+    setDeck((d) => (d.includes(k) ? d.filter((x) => x !== k) : d.length < 8 ? [...d, k] : d));
+    setQ("");
+  };
+  const reset = () => {
+    setDeck([]);
+    setResult(null);
+    setEditing(null);
+  };
+  const save = async () => {
+    setSaving(true);
+    setMsg(null);
+    try {
+      if (editing) await post("/api/match", { action: "updateGame", id: editing, deck, result });
+      else await post("/api/match", { action: "addGame", deck, result });
+      reset();
+      setMsg("保存しました。PC画面に反映されます");
+      refresh();
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const gameNo = editing ? match.games.findIndex((g) => g.id === editing) + 1 : match.games.length + 1;
+
+  return (
+    <div className="m">
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h1>試合入力</h1>
+        <a href="/">PC画面</a>
+      </div>
+      <select
+        value={match.opponentTag ?? ""}
+        onChange={(e) => post("/api/match", { action: "setOpponent", tag: e.target.value || null }).then(refresh)}
+        style={{ fontSize: 16, padding: 10 }}
+      >
+        <option value="">対戦相手を選ぶ</option>
+        {state.players.map((p) => (
+          <option key={p.tag} value={p.tag}>
+            {p.name ?? p.tag}
+            {p.team ? `（${p.team}）` : ""}
+          </option>
+        ))}
+      </select>
+
+      {match.games.length > 0 && (
+        <div className="stack" style={{ gap: 4 }}>
+          {match.games.map((g, i) => (
+            <div key={g.id} className="row" style={{ justifyContent: "space-between" }}>
+              <span>
+                第{i + 1}試合 <span className={g.result === "win" ? "res-win" : g.result === "loss" ? "res-loss" : "muted"}>{g.result === "win" ? "勝ち" : g.result === "loss" ? "負け" : "結果なし"}</span>
+                <span className="muted">（{g.deck.length}枚）</span>
+              </span>
+              <span className="row" style={{ gap: 4 }}>
+                <button className="btn ghost small" onClick={() => { setEditing(g.id); setDeck(g.deck); setResult(g.result); }}>直す</button>
+                <button className="btn ghost small" onClick={() => confirm(`第${i + 1}試合を削除しますか？`) && post("/api/match", { action: "deleteGame", id: g.id }).then(refresh)}>削除</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="sticky">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <b>第{gameNo}試合 相手のデッキ {deck.length}/8{editing && "（修正中）"}</b>
+          {(deck.length > 0 || editing) && <button className="btn ghost small" onClick={reset}>クリア</button>}
+        </div>
+        <div className="slots">
+          {Array.from({ length: 8 }, (_, i) =>
+            deck[i] ? <CardImg key={deck[i]} k={deck[i]} onClick={() => toggle(deck[i])} /> : <div key={i} className="card empty" />,
+          )}
+        </div>
+        <input type="search" placeholder="カード名で検索（英語）" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+
+      <div className="grid">
+        {ordered.map((c) => (
+          <CardImg
+            key={c.key}
+            k={c.key}
+            onClick={() => toggle(c.key)}
+            dim={deck.includes(c.key) || (match.noRepeatRule && usedElsewhere.has(c.key))}
+          />
+        ))}
+      </div>
+
+      <div className="row">
+        <button className={`btn win big ${result === "win" ? "selected" : ""}`} onClick={() => setResult(result === "win" ? null : "win")}>自チーム勝ち</button>
+        <button className={`btn loss big ${result === "loss" ? "selected" : ""}`} onClick={() => setResult(result === "loss" ? null : "loss")}>自チーム負け</button>
+      </div>
+      <button className="btn big" disabled={saving || deck.length === 0} onClick={save}>
+        {saving ? "保存中…" : editing ? "修正を保存" : "保存してPCに送る"}
+      </button>
+      <p className="muted" style={{ margin: 0 }}>デッキだけ先に保存して、結果は後から「直す」で入れても大丈夫です。</p>
+      {msg && <p className="muted">{msg}</p>}
+    </div>
+  );
+}
