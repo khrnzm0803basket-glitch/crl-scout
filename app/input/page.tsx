@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useSharedState, useAnalysis, post } from "@/components/client";
 import { CardImg } from "@/components/CardImg";
-import { allCards, baseKey, cardByKey, variantOf, withVariant } from "@/lib/cards";
+import { allCards, baseKey, cardByKey, compareRarity, sortByRarity, variantOf, withVariant } from "@/lib/cards";
 import type { Variant } from "@/lib/types";
 import type { GameResult } from "@/lib/types";
 
@@ -28,7 +28,7 @@ export default function MobileInput() {
     const rank = new Map((data?.cardUsage ?? []).map((c, i) => [c.key, i]));
     const s = q.trim().toLowerCase();
     return allCards().filter((c) => !s || c.name.toLowerCase().includes(s) || c.key.includes(s)).sort(
-      (a, b) => (rank.get(a.key) ?? 999) - (rank.get(b.key) ?? 999) || a.name.localeCompare(b.name),
+      (a, b) => (rank.get(a.key) ?? 999) - (rank.get(b.key) ?? 999) || compareRarity(a.key, b.key),
     );
   }, [data, q]);
 
@@ -37,7 +37,7 @@ export default function MobileInput() {
   // 同じカードの通常・進化・ヒーローは1枚として扱う
   const toggle = (k: string) => {
     const b = baseKey(k);
-    setDeck((d) => (d.some((x) => baseKey(x) === b) ? d.filter((x) => baseKey(x) !== b) : d.length < 8 ? [...d, b] : d));
+    setDeck((d) => (d.some((x) => baseKey(x) === b) ? d.filter((x) => baseKey(x) !== b) : d.length < 8 ? sortByRarity([...d, b]) : d));
     setQ("");
   };
   const setVariant = (i: number, v: Variant) => setDeck((d) => d.map((x, j) => (j === i ? withVariant(x, variantOf(x) === v ? "normal" : v) : x)));

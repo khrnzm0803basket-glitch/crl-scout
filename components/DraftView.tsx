@@ -92,9 +92,9 @@ export function DraftView() {
             <span className={g.result === "win" ? "res-win" : g.result === "loss" ? "res-loss" : "muted"}>
               {g.result === "win" ? "勝ち" : g.result === "loss" ? "負け" : "結果なし"}
             </span>
-            <Deck cards={sortByRarity(g.ourDeck ?? [])} size={36} />
+            <Deck cards={g.ourDeck ?? []} size={36} />
             <span className="muted">vs</span>
-            <Deck cards={sortByRarity(g.oppDeck ?? [])} size={36} />
+            <Deck cards={g.oppDeck ?? []} size={36} />
           </div>
         ))}
       </div>
@@ -136,7 +136,7 @@ function SideView({ title, usage, used, left }: { title: string; usage: Usage; u
       <h3>まだ組めるデッキ（採用回数の多い順）</h3>
       {ready.slice(0, 6).map((d) => (
         <div key={d.id} className="draft-deck">
-          <Deck cards={sortByRarity(d.deck)} size={38} />
+          <Deck cards={d.deck} size={38} />
           <span className="muted">{d.count}回 ・ 勝率 {pct(d.wins / d.count)}</span>
         </div>
       ))}
@@ -147,7 +147,7 @@ function SideView({ title, usage, used, left }: { title: string; usage: Usage; u
           <h3>1〜2枚の入れ替えで組めるデッキ</h3>
           {swap.slice(0, 4).map(({ d, c }) => (
             <div key={d.id} className="draft-deck">
-              <Deck cards={sortByRarity(d.deck)} size={38} />
+              <Deck cards={d.deck} size={38} />
               <span className="muted">
                 {d.count}回 ・ 使用済み：<span className="res-loss">{c.map(cardName).join("、")}</span>
               </span>
@@ -163,7 +163,7 @@ function SideView({ title, usage, used, left }: { title: string; usage: Usage; u
             <div key={i} className="draft-combo">
               {co.decks.map((d) => (
                 <div key={d.id} className="draft-deck">
-                  <Deck cards={sortByRarity(d.deck)} size={32} />
+                  <Deck cards={d.deck} size={32} />
                   <span className="muted">{d.count}回</span>
                 </div>
               ))}
