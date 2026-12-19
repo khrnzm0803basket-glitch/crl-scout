@@ -15,7 +15,13 @@ npm run dev
 
 ## 制約・未対応
 - 公式APIのバトルログは直近25戦程度のみ。
-- 保存先は `data/db.json`（試作用）。ネット公開時はホスティング先のデータベースに差し替える（`lib/store.ts`）。
+- 保存先は Upstash Redis（環境変数 `KV_REST_API_URL` / `KV_REST_API_TOKEN`）。未設定なら `data/db.json`。
 - PC画面は2秒ごとに更新を確認する方式。
 - カード一覧は RoyaleAPI の cr-api-data を同梱（新カードは未収録の可能性あり）。
 - 「APIで補完」は、入力時刻の15分前以降で最も古い1対1の対戦を該当試合とみなす（推測のロジック）。
+
+## Vercelで公開する
+1. vercel.com にGitHubでログインし、`crl-scout` をImportしてDeploy
+2. プロジェクトの Storage から Upstash（Redis）を追加して、このプロジェクトにつなぐ
+3. Settings → Environment Variables に `CR_API_TOKEN`（公式APIのトークン）と `APP_PASSWORD` を追加
+4. Deployments から Redeploy
