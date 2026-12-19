@@ -1,0 +1,131 @@
+// ドラフト補助の計算。デッキは通常・進化・ヒーローを同じカードとして扱う
+import { baseKey } from "./cards";
+
+// 選手データ（lib/records.ts の RecordMatch）のうち、ドラフト補助が使う部分
+export type DraftGame = { ourDeck: string[]; oppDeck: string[]; result: "win" | "loss" | null };
+export type DraftMatch = {
+  id: string;
+  kind: "practice" | "tournament";
+  date: string;
+  format: 3 | 5;
+  ourTag: string;
+  oppTag: string;
+  status?: "live" | "done"; // live = 試合中
+  updatedAt?: string;
+  games: DraftGame[];
+};
+export type KindFilter = "all" | "practice" | "tournament";
+
+export type DeckGroup = {
+  id: string; // 8枚のカード（通常版）を並べた文字列
+  deck: string[]; // 表示用（最後に使ったときの進化・ヒーローの付き方）
+  count: number;
+  wins: number;
+  lastDate: string;
+};
+export type CardRate = { key: string; count: number; rate: number; winRate: number | null };
+export type Usage = { total: number; wins: number; cards: CardRate[]; decks: DeckGroup[] };
+
+/**
+ * 保存した記録から、ある選手の採用率を出す。
+ * 担当選手として出たマッチは ourDeck、相手として出たマッチは oppDeck を数え、勝敗はその選手から見たもの。
+ */
+export function playerUsage(matches: DraftMatch[], tag: string, kind: KindFilter = "all", excludeMatchId?: string): Usage {
+  const rows: { deck: string[]; win: boolean; date: string }[] = [];
+  for (const m of matches) {
+    if (m.id === excludeMatchId || (kind !== "all" && m.kind !== kind)) continue;
+    const asOur = m.ourTag === tag;
+    const asOpp = m.oppTag === tag;
+    if (!asOur && !asOpp) continue;
+    for (const g of m.games) {
+      const deck = asOur ? g.ourDeck : g.oppDeck;
+      if (!deck?.length) continue;
+      rows.push({ deck, win: asOur ? g.result === "win" : g.result === "loss", date: m.date });
+    }
+  }
+  const cardMap = new Map<string, { count: number; wins: number }>();
+  const deckMap = new Map<string, DeckGroup>();
+  for (const r of rows) {
+    for (const k of new Set(r.deck.map(baseKey))) {
+      const c = cardMap.get(k) ?? { count: 0, wins: 0 };
+      c.count++;
+      if (r.win) c.wins++;
+      cardMap.set(k, c);
+    }
+    if (r.deck.length !== 8) continue;
+    const id = r.deck.map(baseKey).sort().join(",");
+    const g = deckMap.get(id);
+    if (g) {
+      g.count++;
+      if (r.win) g.wins++;
+      if (r.date >= g.lastDate) {
+        g.lastDate = r.date;
+        g.deck = r.deck;
+      }
+    } else deckMap.set(id, { id, deck: r.deck, count: 1, wins: r.win ? 1 : 0, lastDate: r.date });
+  }
+  const total = rows.length;
+  return {
+    total,
+    wins: rows.filter((r) => r.win).length,
+    cards: [...cardMap.entries()]
+      .map(([key, c]) => ({ key, count: c.count, rate: c.count / total, winRate: c.wins / c.count }))
+      .sort((a, b) => b.count - a.count),
+    decks: [...deckMap.values()].sort((a, b) => b.count - a.count || b.lastDate.localeCompare(a.lastDate)),
+  };
+}
+
+/** マッチ内で両者がすでに使ったカード（通常版のkey） */
+export function usedInMatch(m: DraftMatch | undefined): { our: Set<string>; opp: Set<string> } {
+  const games = m?.games ?? [];
+  return {
+    our: new Set(games.flatMap((g) => (g.ourDeck ?? []).map(baseKey))),
+    opp: new Set(games.flatMap((g) => (g.oppDeck ?? []).map(baseKey))),
+  };
+}
+
+/** デッキの中で、すでに使ったカード（通常版のkey） */
+export function conflicts(deck: string[], used: Set<string>): string[] {
+  return deck.map(baseKey).filter((k) => used.has(k));
+}
+
+export type Combo = { decks: DeckGroup[]; total: number };
+
+/**
+ * 使用済みカードを含まず、互いにカードが被らないデッキの組み合わせを探す。
+ * size 個そろう組み合わせを、使用回数の合計が多い順に返す。
+ */
+export function findCombos(groups: DeckGroup[], used: Set<string>, size: number, limit = 5): Combo[] {
+  if (size <= 0) return [];
+  const usable = groups.filter((g) => conflicts(g.deck, used).length === 0).slice(0, 25);
+  const sets = usable.map((g) => new Set(g.deck.map(baseKey)));
+  const out: Combo[] = [];
+  const pick: number[] = [];
+  const taken = new Set<string>();
+  let steps = 0;
+  const dfs = (start: number) => {
+    if (++steps > 200_000) return;
+    if (pick.length === size) {
+      const decks = pick.map((i) => usable[i]);
+      out.push({ decks, total: decks.reduce((a, d) => a + d.count, 0) });
+      return;
+    }
+    for (let i = start; i < usable.length; i++) {
+      if ([...sets[i]].some((k) => taken.has(k))) continue;
+      pick.push(i);
+      sets[i].forEach((k) => taken.add(k));
+      dfs(i + 1);
+      sets[i].forEach((k) => taken.delete(k));
+      pick.pop();
+    }
+  };
+  dfs(0);
+  return out.sort((a, b) => b.total - a.total).slice(0, limit);
+}
+
+/** シリーズの残り試合数（BO3なら2勝で終わり） */
+export function gamesLeft(bestOf: number, wins: number, losses: number): number {
+  const need = Math.ceil(bestOf / 2);
+  if (wins >= need || losses >= need) return 0;
+  return need - wins + (need - losses) - 1;
+}
