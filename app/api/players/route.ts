@@ -5,7 +5,7 @@ import { getPlayer } from "@/lib/crApi";
 export async function POST(req: Request) {
   const body = (await req.json()) as { tag?: string; team?: string };
   const tag = normalizeTag(body.tag ?? "");
-  if (!/^[0-9A-Z]{3,12}$/.test(tag)) return NextResponse.json({ error: "タグの形式が正しくありません" }, { status: 400 });
+  if (!/^[0289PYLQGRJCUV]{3,12}$/.test(tag)) return NextResponse.json({ error: "タグの形式が正しくありません（使える文字は 0289PYLQGRJCUV）" }, { status: 400 });
   let name: string | undefined;
   let team = body.team?.trim() || undefined;
   try {
