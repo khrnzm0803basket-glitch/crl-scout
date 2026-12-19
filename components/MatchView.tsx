@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { Match, Player } from "@/lib/types";
 import { useAnalysis, post } from "./client";
 import { CardImg, Deck } from "./CardImg";
-import { avgElixir } from "@/lib/cards";
+import { avgElixir, baseKey } from "@/lib/cards";
 
 export function MatchView({ match, players, onChange }: { match: Match; players: Player[]; onChange: () => void }) {
   const opp = players.find((p) => p.tag === match.opponentTag);
   const { data } = useAnalysis(match.opponentTag);
-  const used = new Set(match.games.flatMap((g) => g.deck));
+  const used = new Set(match.games.flatMap((g) => g.deck.map(baseKey)));
   const wins = match.games.filter((g) => g.result === "win").length;
   const losses = match.games.filter((g) => g.result === "loss").length;
 

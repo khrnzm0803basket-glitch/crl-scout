@@ -1,5 +1,5 @@
 import type { ApiBattle } from "./types";
-import { keyFromApiCard, avgElixir } from "./cards";
+import { keyFromApiCard, avgElixir, baseKey } from "./cards";
 import { parseBattleTime } from "./crApi";
 
 export type BattleRow = {
@@ -12,6 +12,7 @@ export type BattleRow = {
   opponentName: string;
 };
 
+// カード使用率は通常・進化・ヒーローを同じカードとして数える
 export type Analysis = {
   total: number;
   wins: number;
@@ -45,7 +46,7 @@ export function analyze(log: ApiBattle[], typeFilter: string[] = []): Analysis {
   const wins = battles.filter((b) => b.result === "win").length;
   const counts = new Map<string, { count: number; wins: number }>();
   for (const b of battles) {
-    for (const k of b.deck) {
+    for (const k of b.deck.map(baseKey)) {
       const c = counts.get(k) ?? { count: 0, wins: 0 };
       c.count++;
       if (b.result === "win") c.wins++;

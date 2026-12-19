@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 import { useSharedState, useAnalysis, post } from "@/components/client";
 import { CardImg } from "@/components/CardImg";
-import { CARDS } from "@/lib/cards";
+import { allCards, baseKey, cardByKey, variantOf, withVariant } from "@/lib/cards";
+import type { Variant } from "@/lib/types";
 import type { GameResult } from "@/lib/types";
 
 export default function MobileInput() {
@@ -18,7 +19,7 @@ export default function MobileInput() {
 
   // 他の試合で使ったカード
   const usedElsewhere = useMemo(
-    () => new Set((match?.games ?? []).filter((g) => g.id !== editing).flatMap((g) => g.deck)),
+    () => new Set((match?.games ?? []).filter((g) => g.id !== editing).flatMap((g) => g.deck.map(baseKey))),
     [match, editing],
   );
 
@@ -26,17 +27,21 @@ export default function MobileInput() {
   const ordered = useMemo(() => {
     const rank = new Map((data?.cardUsage ?? []).map((c, i) => [c.key, i]));
     const s = q.trim().toLowerCase();
-    return CARDS.filter((c) => !s || c.name.toLowerCase().includes(s) || c.key.includes(s)).sort(
+    return allCards().filter((c) => !s || c.name.toLowerCase().includes(s) || c.key.includes(s)).sort(
       (a, b) => (rank.get(a.key) ?? 999) - (rank.get(b.key) ?? 999) || a.name.localeCompare(b.name),
     );
   }, [data, q]);
 
   if (!state || !match) return <p style={{ padding: 16 }}>読み込み中…</p>;
 
+  // 同じカードの通常・進化・ヒーローは1枚として扱う
   const toggle = (k: string) => {
-    setDeck((d) => (d.includes(k) ? d.filter((x) => x !== k) : d.length < 8 ? [...d, k] : d));
+    const b = baseKey(k);
+    setDeck((d) => (d.some((x) => baseKey(x) === b) ? d.filter((x) => baseKey(x) !== b) : d.length < 8 ? [...d, b] : d));
     setQ("");
   };
+  const setVariant = (i: number, v: Variant) => setDeck((d) => d.map((x, j) => (j === i ? withVariant(x, variantOf(x) === v ? "normal" : v) : x)));
+  const inDeck = new Set(deck.map(baseKey));
   const reset = () => {
     setDeck([]);
     setResult(null);
@@ -106,6 +111,28 @@ export default function MobileInput() {
             deck[i] ? <CardImg key={deck[i]} k={deck[i]} onClick={() => toggle(deck[i])} /> : <div key={i} className="card empty" />,
           )}
         </div>
+        {deck.length > 0 && (
+          <div className="variants">
+            {Array.from({ length: 8 }, (_, i) => {
+              const k = deck[i];
+              if (!k) return <span key={i} />;
+              const c = cardByKey(k);
+              const v = variantOf(k);
+              // 公式データで進化・ヒーローがあるカードだけボタンを出す（データがないときは両方出す）
+              const known = Boolean(c?.icon);
+              return (
+                <span key={i} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  {(!known || c?.evoIcon) && (
+                    <button type="button" className={v === "evo" ? "evo" : ""} onClick={() => setVariant(i, "evo")}>進化</button>
+                  )}
+                  {(!known || c?.heroIcon) && (
+                    <button type="button" className={v === "hero" ? "hero" : ""} onClick={() => setVariant(i, "hero")}>ヒーロー</button>
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        )}
         <input type="search" placeholder="カード名で検索（英語）" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
@@ -115,7 +142,7 @@ export default function MobileInput() {
             key={c.key}
             k={c.key}
             onClick={() => toggle(c.key)}
-            dim={deck.includes(c.key) || (match.noRepeatRule && usedElsewhere.has(c.key))}
+            dim={inDeck.has(c.key) || (match.noRepeatRule && usedElsewhere.has(c.key))}
           />
         ))}
       </div>

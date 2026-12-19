@@ -1,7 +1,7 @@
 // 試合後、相手のバトルログから該当の試合を探して、デッキと結果を補完する
 import { NextResponse } from "next/server";
 import { readDB, updateDB } from "@/lib/store";
-import { getBattlelog, parseBattleTime } from "@/lib/crApi";
+import { getBattlelog, loadCards, parseBattleTime } from "@/lib/crApi";
 import { keyFromApiCard } from "@/lib/cards";
 
 export async function POST(req: Request) {
@@ -13,6 +13,7 @@ export async function POST(req: Request) {
 
   let log;
   try {
+    await loadCards();
     log = await getBattlelog(tag, true);
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 502 });

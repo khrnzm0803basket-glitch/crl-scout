@@ -2,10 +2,16 @@ export type Card = {
   key: string;
   name: string;
   elixir: number;
-  type: string;
+  type?: string;
   rarity: string;
   id: number;
+  icon?: string; // 通常の画像
+  evoIcon?: string; // 進化の画像（あれば進化可能）
+  heroIcon?: string; // ヒーローの画像（あればヒーロー化可能）
 };
+
+/** デッキ内のカード表記: "key"（通常） / "key:evo"（進化） / "key:hero"（ヒーロー） */
+export type Variant = "normal" | "evo" | "hero";
 
 export type Player = {
   tag: string; // "#" なしの大文字
@@ -54,5 +60,16 @@ export type ApiBattlePlayer = {
   tag: string;
   name: string;
   crowns: number;
-  cards: { id: number; name: string; level?: number; evolutionLevel?: number }[];
+  cards: ApiCard[];
+};
+
+export type ApiCard = {
+  id: number;
+  name: string;
+  level?: number;
+  elixirCost?: number;
+  rarity?: string;
+  evolutionLevel?: number;
+  maxEvolutionLevel?: number;
+  iconUrls?: { medium?: string; evolutionMedium?: string; heroMedium?: string };
 };
