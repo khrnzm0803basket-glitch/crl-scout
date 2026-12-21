@@ -42,6 +42,10 @@ export const WIN_CON_COUNTERS: Record<string, string[]> = {
   "electro-giant": ["pekka", "inferno-tower", "inferno-dragon"],
   "goblin-giant": ["pekka", "inferno-tower", "inferno-dragon"],
   golem: ["pekka", "inferno-tower", "inferno-dragon"],
+  // 2026-12-21 Nozo: 空の主軸（バルーン、ラヴァ、ガゴジャイ）にはゴブ小屋、テスラ、インフェ、インドラ、コウモリが強い
+  balloon: ["goblin-hut", "tesla", "inferno-tower", "inferno-dragon", "bats"],
+  "lava-hound": ["goblin-hut", "tesla", "inferno-tower", "inferno-dragon", "bats"],
+  "minion-giant": ["goblin-hut", "tesla", "inferno-tower", "inferno-dragon", "bats"], // ガーゴイルジャイアント（公式API名 Minion Giant）
 };
 
 /** デッキの主軸ごとに、その主軸に強いメタカード */

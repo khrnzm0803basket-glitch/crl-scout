@@ -25,7 +25,7 @@ export function cardKind(key: string): CardKind {
 // 新カードは公式APIの名前から作ったkeyで入る
 const WIN_CONDITIONS = new Set([
   "giant", "royal-giant", "goblin-giant", "electro-giant", "rune-giant",
-  "golem", "elixir-golem",
+  "golem", "elixir-golem", "minion-giant",
   "lava-hound", "mortar", "x-bow", "goblin-barrel", "skeleton-barrel", "wall-breakers", "royal-hogs",
   "hog-rider", "balloon", "battle-ram", "ram-rider", "goblin-drill", "miner", "graveyard",
 ]);
