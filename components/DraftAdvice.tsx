@@ -42,7 +42,7 @@ export function DraftAdvice({
   }
 
   const read = readOpponent(them.usage, them.used);
-  const core = coreCards(me.usage, me.used, pool);
+  const core = coreCards(me.usage, me.used, pool, them.used);
   const recs = recommendDecks({
     usage: me.usage,
     used: me.used,
@@ -140,6 +140,7 @@ function CoreList({ cards, empty }: { cards: CoreCard[]; empty: string }) {
         <div key={c.key} className="advice-core" title={c.winRate !== null ? `勝率 ${pct(c.winRate)}` : "プロ選手の使用"}>
           <CardImg k={c.key} size={44} badge={c.rate !== null ? pct(c.rate) : undefined} />
           <span className="muted">{c.count > 0 ? `勝率${pct(c.winRate)}` : `プロ${c.pros}回`}</span>
+          {c.open && <span className="good-tag">通りやすい</span>}
         </div>
       ))}
     </div>

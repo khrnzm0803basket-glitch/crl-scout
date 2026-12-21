@@ -65,12 +65,17 @@ export function readOpponent(usage: Usage, used: Set<string>): OppRead {
 
 // ---- 主軸カード・呪文 ----
 
-export type CoreCard = { key: string; count: number; rate: number | null; winRate: number | null; pros: number };
+export type CoreCard = { key: string; count: number; rate: number | null; winRate: number | null; pros: number; open?: boolean };
 
 const weight = (c: CoreCard) => (c.count ? c.count * ((c.count * (c.winRate ?? 0) + 1) / (c.count + 2)) : 0);
 
 /** まだ使える主軸カードと呪文を、自分の採用回数（なければプロ選手の使用数）の多い順に */
-export function coreCards(usage: Usage, used: Set<string>, pool: PoolDeck[]): { winCons: CoreCard[]; spells: CoreCard[] } {
+export function coreCards(
+  usage: Usage,
+  used: Set<string>,
+  pool: PoolDeck[],
+  oppUsed: Set<string> = new Set(),
+): { winCons: CoreCard[]; spells: CoreCard[] } {
   const proCount = new Map<string, number>();
   for (const d of pool) for (const k of new Set(d.deck.map(baseKey))) proCount.set(k, (proCount.get(k) ?? 0) + d.count);
   const mine = new Map(usage.cards.map((c) => [c.key, c]));
@@ -83,8 +88,15 @@ export function coreCards(usage: Usage, used: Set<string>, pool: PoolDeck[]): { 
     })
     // 使った回数が多く、勝てているものを上に（勝率は少ない回数でぶれないよう補正）
     .sort((a, b) => weight(b) - weight(a) || b.pros - a.pros);
+  // 相手が特に強いメタカードを使い切った主軸は「通りやすい」として先頭に
+  const winCons = list.filter((c) => isWinCondition(c.key));
+  for (const c of winCons) {
+    const m = countersFor([c.key])[0];
+    c.open = Boolean(m && m.key.some((k) => oppUsed.has(k)));
+  }
+  winCons.sort((a, b) => Number(b.open) - Number(a.open));
   return {
-    winCons: list.filter((c) => isWinCondition(c.key)).slice(0, 8),
+    winCons: winCons.slice(0, 8),
     spells: list.filter((c) => cardKind(c.key) === "spell" && !isWinCondition(c.key)).slice(0, 8),
   };
 }
@@ -247,7 +259,14 @@ export function recommendDecks(inp: Input, limit = 5): DeckRec[] {
     }
 
     // 主軸へのメタカード：相手がまだ使える（使ったことがあるもの。記録がなければ全部）なら注意
-    for (const { winCon, counters } of countersFor(c.deck)) {
+    for (const { winCon, counters, key } of countersFor(c.deck)) {
+      // 相手がこのマッチでメタカードを使い切っていれば、その主軸は通りやすいので加点（特に強いメタなら大きく）
+      const gone = counters.filter((k) => !oppLeft(k));
+      if (gone.length > 0) {
+        const goneKey = gone.filter((k) => key.includes(k));
+        score += 0.3 * gone.length + 0.9 * goneKey.length;
+        reasons.push(`相手はもう${gone.map(cardName).join("・")}を使えない：${cardName(winCon)}が通りやすい`);
+      }
       const live = counters.filter((k) => oppLeft(k) && (oppKnown.size === 0 || oppKnown.has(k)));
       if (live.length === 0) continue;
       const rate = Math.max(...live.map((k) => oppCardRate.get(k) ?? 0.3));

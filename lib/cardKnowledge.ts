@@ -35,6 +35,7 @@ export function weakTo(spell: string, deck: string[]): string[] {
 /**
  * 主軸 → その主軸に強いメタカード（Nozo に教えてもらった内容）。
  * 新しく足すときは「主軸のkey: [メタカードのkey, ...]」を1行追加する。
+ * key の後ろに "!" を付けると特に強いメタ（相手がそれを使い切った後は、その主軸を特に強くおすすめする）。
  */
 export const WIN_CON_COUNTERS: Record<string, string[]> = {
   // 2026-12-21 Nozo: ジャイ、エレジャイ、ゴブジャイ、ゴレにはペッカやインフェルノタワー、インドラが強い
@@ -48,15 +49,18 @@ export const WIN_CON_COUNTERS: Record<string, string[]> = {
   // 2026-12-21 Nozo: ラム（ラムライダー）、攻城（攻城バーバリアン=バトルラム）にはノックバックできるカードが強い
   "ram-rider": ["bowler", "electro-wizard", "mega-knight", "the-log", "giant-snowball"],
   "battle-ram": ["bowler", "electro-wizard", "mega-knight", "the-log", "giant-snowball"],
+  // 2026-12-21 Nozo: ロイホグにはボムタワー、ゴースト、ダクプリ、メガナイト、ファイボなどの範囲攻撃が強い。特にボムタワーを使った後の試合は積極的に選びたい
+  "royal-hogs": ["bomb-tower!", "royal-ghost", "dark-prince", "mega-knight", "fireball"],
   "minion-giant": ["goblin-hut", "tesla", "inferno-tower", "inferno-dragon", "bats"], // ガーゴイルジャイアント（公式API名 Minion Giant）
 };
 
-/** デッキの主軸ごとに、その主軸に強いメタカード */
-export function countersFor(deck: string[]): { winCon: string; counters: string[] }[] {
-  const out: { winCon: string; counters: string[] }[] = [];
+/** デッキの主軸ごとに、その主軸に強いメタカード（key）と、特に強いメタ（key） */
+export function countersFor(deck: string[]): { winCon: string; counters: string[]; key: string[] }[] {
+  const out: { winCon: string; counters: string[]; key: string[] }[] = [];
   for (const k of new Set(deck.map(baseKey))) {
     const c = WIN_CON_COUNTERS[k];
-    if (c?.length) out.push({ winCon: k, counters: c });
+    if (!c?.length) continue;
+    out.push({ winCon: k, counters: c.map((x) => x.replace(/!$/, "")), key: c.filter((x) => x.endsWith("!")).map((x) => x.slice(0, -1)) });
   }
   return out;
 }
