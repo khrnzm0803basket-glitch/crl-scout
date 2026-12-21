@@ -20,13 +20,13 @@ export function cardKind(key: string): CardKind {
 
 // 主軸（ウィンコン）= 建物・タワーに直接向かっていくカード（Nozo の定義 2026-12-21）
 // ジャイアント系・ゴーレム系・ラヴァ・迫撃砲・クロスボウ・ゴブリンバレル・スケルトンバレル・ウォールブレイカー・ロイヤルホグ
-// ＋定義に合う建物狙いのユニット（ホグライダー・エアバルーン・バトルラム・ラムライダー・ゴブリンドリル）
+// ＋定義に合う建物狙いのユニット（ホグライダー・エアバルーン・バトルラム・ラムライダー・ゴブリンドリル）、ディガー・スケルトンラッシュ（Nozo確認済み）
 // 新カードは公式APIの名前から作ったkeyで入る
 const WIN_CONDITIONS = new Set([
   "giant", "royal-giant", "goblin-giant", "electro-giant", "rune-giant",
   "golem", "elixir-golem",
   "lava-hound", "mortar", "x-bow", "goblin-barrel", "skeleton-barrel", "wall-breakers", "royal-hogs",
-  "hog-rider", "balloon", "battle-ram", "ram-rider", "goblin-drill",
+  "hog-rider", "balloon", "battle-ram", "ram-rider", "goblin-drill", "miner", "graveyard",
 ]);
 export function isWinCondition(key: string): boolean {
   return WIN_CONDITIONS.has(baseKey(key));
