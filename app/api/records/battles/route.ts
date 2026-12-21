@@ -43,7 +43,7 @@ export async function GET(req: Request) {
   const player = db.players.find((p) => p.tag === tag);
   const excluded = new Set(player?.excludedBattles ?? []);
   const starts = new Set(player?.duelStarts ?? []);
-  const used = new Set(db.matches.filter((m) => m.ourTag === tag).flatMap((m) => m.games.map((g) => g.battleTime).filter(Boolean)));
+  const used = new Set(db.matches.filter((m) => m.ourTag === tag || m.oppTag === tag).flatMap((m) => m.games.map((g) => g.battleTime).filter(Boolean)));
 
   const battles: ImportBattle[] = log
     .filter((b) => b.team?.length === 1 && b.opponent?.length === 1 && (types.length === 0 || types.includes(b.type)))
