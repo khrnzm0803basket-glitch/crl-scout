@@ -1,6 +1,7 @@
 export type Card = {
   key: string;
-  name: string;
+  name: string; // 英語名（公式API）
+  ja?: string; // 日本語名
   elixir: number;
   type?: string;
   rarity: string;

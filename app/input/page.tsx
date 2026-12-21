@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useSharedState, useAnalysis, post } from "@/components/client";
 import { CardImg } from "@/components/CardImg";
-import { allCards, baseKey, cardByKey, compareRarity, sortByRarity, variantOf, withVariant } from "@/lib/cards";
+import { allCards, baseKey, cardMatches, cardByKey, compareRarity, sortByRarity, variantOf, withVariant } from "@/lib/cards";
 import type { Variant } from "@/lib/types";
 import type { GameResult } from "@/lib/types";
 
@@ -26,8 +26,8 @@ export default function MobileInput() {
   // 相手がよく使うカードを先頭に並べる
   const ordered = useMemo(() => {
     const rank = new Map((data?.cardUsage ?? []).map((c, i) => [c.key, i]));
-    const s = q.trim().toLowerCase();
-    return allCards().filter((c) => !s || c.name.toLowerCase().includes(s) || c.key.includes(s)).sort(
+    const s = q;
+    return allCards().filter((c) => cardMatches(c, s)).sort(
       (a, b) => (rank.get(a.key) ?? 999) - (rank.get(b.key) ?? 999) || compareRarity(a.key, b.key),
     );
   }, [data, q]);
@@ -133,7 +133,7 @@ export default function MobileInput() {
             })}
           </div>
         )}
-        <input type="search" placeholder="カード名で検索（英語）" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder="カード名で検索（ひらがな・カタカナ・英語）" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       <div className="grid">
