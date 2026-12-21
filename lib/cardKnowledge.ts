@@ -7,6 +7,8 @@ import { baseKey, variantOf } from "./cards";
 export const SPELL_WEAK: Record<string, string[]> = {
   // 2026-12-21 Nozo: アチャクイ、ネクロ、エンプ、ライドラ、進化以外のウィザード、フェニ、三銃士
   lightning: ["archer-queen", "witch", "spirit-empress", "electro-dragon", "wizard:normal", "phoenix", "three-musketeers"],
+  // 2026-12-21 Nozo: ザッピー、マザネク、スケドラ、マジアチャ、ホバ、ロイホグ、アイウィズ、ガゴ群れ
+  fireball: ["zappies", "mother-witch", "skeleton-dragons", "magic-archer", "flying-machine", "royal-hogs", "ice-wizard", "minion-horde"],
 };
 
 /** デッキの中で、その呪文に弱いカード（デッキでの表記のまま） */
