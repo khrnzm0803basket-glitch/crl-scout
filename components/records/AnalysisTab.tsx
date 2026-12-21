@@ -107,13 +107,18 @@ export function AnalysisTab({ db }: { db: RecordsState }) {
 
             <section className="panel">
               <h2>ピックの流れ</h2>
-              <h3>何戦目にどの型を出したか</h3>
+              <h3>デュエルの1戦目・2戦目・3戦目ごとの合計</h3>
+              <p className="muted" style={{ marginTop: -4 }}>全デュエルを何戦目かでまとめた成績と、出した型・よく入れたカード（数字は回数）。</p>
               <table>
+                <thead><tr><th>何戦目</th><th>試合</th><th>勝敗</th><th>出した型</th><th>よく入れたカード</th></tr></thead>
                 <tbody>
                   {r.byGameNo.map((g) => (
                     <tr key={g.n}>
-                      <td style={{ width: 70 }}><b>{g.n}戦目</b><br /><span className="muted">{g.games}回</span></td>
+                      <td style={{ width: 60 }}><b>{g.n}戦目</b></td>
+                      <td>{g.games}</td>
+                      <td style={{ whiteSpace: "nowrap" }}><Rate t={{ key: "", games: g.games, wins: g.wins, decided: g.decided }} /></td>
                       <td><ArchList xs={g.archs} /></td>
+                      <td>{g.cards.length ? <div className="deck">{g.cards.slice(0, 8).map((c) => <CardImg key={c.key} k={c.key} size={28} badge={String(c.games)} />)}</div> : <span className="muted">-</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -128,12 +133,12 @@ export function AnalysisTab({ db }: { db: RecordsState }) {
               </table>
               <h3>勝ち筋カードを何戦目に使ったか</h3>
               <table>
-                <thead><tr><th>カード</th>{[1, 2, 3, 4, 5].map((n) => <th key={n}>{n}戦目</th>)}</tr></thead>
+                <thead><tr><th>カード</th>{r.byGameNo.map((g) => <th key={g.n}>{g.n}戦目</th>)}</tr></thead>
                 <tbody>
                   {r.winConByGame.slice(0, 10).map((w) => (
                     <tr key={w.key}>
                       <td><CardImg k={w.key} size={30} /></td>
-                      {w.byN.map((c, i) => <td key={i} className={c ? "" : "muted"}>{c || "-"}</td>)}
+                      {w.byN.slice(0, r.byGameNo.length).map((c, i) => <td key={i} className={c ? "" : "muted"}>{c || "-"}</td>)}
                     </tr>
                   ))}
                 </tbody>
