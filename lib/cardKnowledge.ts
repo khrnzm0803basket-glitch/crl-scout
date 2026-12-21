@@ -1,0 +1,21 @@
+// カードの相性知識（Nozo に教えてもらった内容）。ドラフト補助のおすすめの注意点に使う。
+// 新しい呪文を足すときは SPELL_WEAK に「呪文のkey: [弱いユニットのkey, ...]」を1行追加する。
+// key の後ろに ":normal" を付けると、通常版だけ（進化・ヒーロー版は弱くない）という意味。
+import { baseKey, variantOf } from "./cards";
+
+/** 呪文 → その呪文に弱いユニット */
+export const SPELL_WEAK: Record<string, string[]> = {
+  // 2026-12-21 Nozo: アチャクイ、ネクロ、エンプ、ライドラ、進化以外のウィザード、フェニ、三銃士
+  lightning: ["archer-queen", "witch", "spirit-empress", "electro-dragon", "wizard:normal", "phoenix", "three-musketeers"],
+};
+
+/** デッキの中で、その呪文に弱いカード（デッキでの表記のまま） */
+export function weakTo(spell: string, deck: string[]): string[] {
+  const list = SPELL_WEAK[baseKey(spell)] ?? [];
+  return deck.filter((k) =>
+    list.some((w) => {
+      const [key, only] = w.split(":");
+      return baseKey(k) === key && (only !== "normal" || variantOf(k) === "normal");
+    }),
+  );
+}
