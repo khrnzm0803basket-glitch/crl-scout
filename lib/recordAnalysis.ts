@@ -40,8 +40,19 @@ export type PGame = {
 
 export function gamesOf(db: RecordsDB, tag: string, kinds: MatchKind[]): PGame[] {
   const out: PGame[] = [];
-  const ms = db.matches.filter((m) => kinds.includes(m.kind) && (m.ourTag === tag || m.oppTag === tag));
-  for (const m of ms) for (const d of splitDuels(m)) out.push(...flatten(d, m.ourTag === tag));
+  // その選手が記録の主役のマッチを先に見る（きつかった・刺さったカードは主役側の入力のため）
+  const ms = db.matches
+    .filter((m) => kinds.includes(m.kind) && (m.ourTag === tag || m.oppTag === tag))
+    .sort((a, b) => Number(b.ourTag === tag) - Number(a.ourTag === tag));
+  // 両方の選手で取り込むと同じ試合が2つのマッチに入るので、APIの対戦時刻が同じ試合は1回だけ数える
+  const seen = new Set<string>();
+  for (const m of ms) {
+    const games = m.games.filter((g) => !g.battleTime || !seen.has(g.battleTime));
+    for (const g of games) if (g.battleTime) seen.add(g.battleTime);
+    if (games.length === 0) continue;
+    const mm = games.length === m.games.length ? m : { ...m, games: games.map((g, i) => ({ ...g, n: i + 1 })) };
+    for (const d of splitDuels(mm)) out.push(...flatten(d, m.ourTag === tag));
+  }
   return out;
 }
 
