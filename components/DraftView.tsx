@@ -18,6 +18,8 @@ import {
   type Usage,
 } from "@/lib/draft";
 import { cardName, sortByRarity } from "@/lib/cards";
+import { gamesAfterCurrent, pastGames } from "@/lib/draftAdvice";
+import { DraftAdvice } from "./DraftAdvice";
 
 type RecordPlayer = { tag: string; name?: string; team?: string; side?: "own" | "pro" | "opponent" };
 type Records = { players: RecordPlayer[]; matches: DraftMatch[] };
@@ -146,6 +148,10 @@ export function DraftView() {
   const wins = match.games.filter((g) => g.result === "win").length;
   const losses = match.games.filter((g) => g.result === "loss").length;
   const left = gamesLeft(match.format, wins, losses);
+  const next = gamesAfterCurrent(match, left);
+  const ourUsage = playerUsage(data.matches, match.ourTag, kind, undefined, ourApi.rows, source);
+  const oppUsage = playerUsage(data.matches, match.oppTag, kind, undefined, oppApi.rows, source);
+  const pool = poolDecks(proApi.rowsByTag);
 
   return (
     <div className="stack" style={{ padding: 16 }}>
@@ -209,19 +215,29 @@ export function DraftView() {
         ))}
       </div>
 
+      <DraftAdvice
+        our={{ tag: match.ourTag, usage: ourUsage, used: used.our, past: pastGames(data.matches, match.ourTag) }}
+        opp={{ tag: match.oppTag, usage: oppUsage, used: used.opp, past: pastGames(data.matches, match.oppTag) }}
+        pool={pool}
+        gamesAfter={next.after}
+        nextNo={next.nextNo}
+        current={next.current}
+        name={name}
+      />
+
       <div className="draft-cols">
         <SideView
           title={`自分：${name(match.ourTag)}`}
-          usage={playerUsage(data.matches, match.ourTag, kind, undefined, ourApi.rows, source)}
+          usage={ourUsage}
           used={used.our}
-          left={left}
+          left={next.after}
           apiError={useApi ? ourApi.error : null}
         />
         <SideView
           title={`相手：${name(match.oppTag)}`}
-          usage={playerUsage(data.matches, match.oppTag, kind, undefined, oppApi.rows, source)}
+          usage={oppUsage}
           used={used.opp}
-          left={left}
+          left={next.after}
           apiError={useApi ? oppApi.error : null}
         />
       </div>
@@ -264,8 +280,8 @@ export function DraftView() {
               <p key={e} className="err" style={{ margin: 0 }}>{e}</p>
             ))}
             <div className="draft-cols">
-              <PoolView title="自分がまだ組めるデッキ" decks={poolDecks(proApi.rowsByTag)} used={used.our} name={name} />
-              <PoolView title="相手がまだ組めるデッキ" decks={poolDecks(proApi.rowsByTag)} used={used.opp} name={name} />
+              <PoolView title="自分がまだ組めるデッキ" decks={pool} used={used.our} name={name} />
+              <PoolView title="相手がまだ組めるデッキ" decks={pool} used={used.opp} name={name} />
             </div>
           </>
         )}
@@ -335,7 +351,7 @@ function SideView({ title, usage, used, left, apiError }: { title: string; usage
 
       {left > 1 && (
         <>
-          <h3>残り{left}試合分、カードが被らない組み合わせ</h3>
+          <h3>この後の{left}試合分、カードが被らない組み合わせ</h3>
           {combos.map((co, i) => (
             <div key={i} className="draft-combo">
               {co.decks.map((d) => (

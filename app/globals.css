@@ -102,3 +102,10 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; }
   .game { grid-template-columns: 1fr !important; }
   table { display: block; overflow-x: auto; }
 }
+.advice { border-color: var(--accent); }
+.advice-deck { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.advice-rank { width: 20px; font-size: 18px; }
+.advice-notes { margin: 4px 0 0 28px; padding-left: 16px; font-size: 12px; }
+.advice-notes .good { color: var(--muted); }
+.advice-notes .warn { color: #f0a050; }
+.advice-core { display: flex; flex-direction: column; align-items: center; font-size: 10px; }
