@@ -6,11 +6,10 @@ const VARIANT_LABEL = { normal: "", evo: "進化", hero: "ヒーロー" } as con
 export function CardImg({ k, size = 48, dim = false, onClick, badge }: { k: string; size?: number; dim?: boolean; onClick?: () => void; badge?: string }) {
   const v = variantOf(k);
   return (
-    <button type="button" className={`card ${dim ? "dim" : ""} v-${v}`} style={{ width: size }} onClick={onClick} title={cardName(k)} disabled={!onClick}>
+    <button type="button" className={`card ${dim ? "dim" : ""} v-${v}`} style={{ width: size }} onClick={onClick} title={v === "normal" ? cardName(k) : `${cardName(k)}（${VARIANT_LABEL[v]}）`} disabled={!onClick}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={cardIcon(k)} alt={cardName(k)} width={size} height={size * 1.2} loading="lazy" />
       <span className="card-name">{cardName(k)}</span>
-      {v !== "normal" && <span className="card-variant">{VARIANT_LABEL[v]}</span>}
       {badge && <span className="card-badge">{badge}</span>}
     </button>
   );

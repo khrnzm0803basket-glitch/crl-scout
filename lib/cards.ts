@@ -1,4 +1,5 @@
 import cardsJson from "@/data/cards.json";
+import jaJson from "@/data/cards-ja.json";
 import type { ApiCard, Card, Variant } from "./types";
 
 // 同梱の一覧（APIキーがないとき用）。公式APIから取れたら registerCards で上書き・追加する
@@ -7,6 +8,28 @@ const byId = new Map<number, Card>();
 const byKey = new Map<string, Card>();
 const byName = new Map<string, Card>();
 
+// 日本語名。公式APIは英語名しか返さないので、IDか英語名から引く
+const JA_BY_ID = jaJson.byId as Record<string, string>;
+const JA_BY_NAME = jaJson.byName as Record<string, string>;
+function jaOf(c: Card): string | undefined {
+  return c.ja ?? JA_BY_ID[String(c.id)] ?? JA_BY_NAME[c.name];
+}
+
+/** 検索用：小文字、ひらがな→カタカナ、空白・記号を除く */
+export function normalizeSearch(s: string): string {
+  return s
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u3041-\u3096]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x60))
+    .replace(/[\s.・\-ー]/g, "");
+}
+/** カードが検索語に合うか（日本語名・英語名どちらでも） */
+export function cardMatches(c: Card, q: string): boolean {
+  const s = normalizeSearch(q);
+  if (!s) return true;
+  return [c.ja ?? "", c.name, c.key].some((x) => normalizeSearch(x).includes(s));
+}
+
 function slug(name: string) {
   return name.toLowerCase().replace(/\./g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
@@ -14,12 +37,13 @@ function slug(name: string) {
 export function registerCards(list: Card[]) {
   for (const c of list) {
     const prev = byId.get(c.id);
-    const merged: Card = prev ? { ...prev, ...c, key: prev.key } : c;
+    const merged: Card = prev ? { ...prev, ...c, key: prev.key } : { ...c };
+    merged.ja = jaOf(merged);
     byId.set(merged.id, merged);
     byKey.set(merged.key, merged);
     byName.set(merged.name.toLowerCase(), merged);
   }
-  cards = [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+  cards = [...byId.values()].sort((a, b) => (a.ja ?? a.name).localeCompare(b.ja ?? b.name, "ja"));
 }
 registerCards(cardsJson as Card[]);
 
@@ -71,7 +95,7 @@ export function cardByKey(key: string): Card | undefined {
 }
 export function cardName(key: string): string {
   const c = byKey.get(baseKey(key));
-  return c?.name ?? baseKey(key);
+  return c?.ja ?? c?.name ?? baseKey(key);
 }
 export function cardIcon(key: string): string {
   const c = byKey.get(baseKey(key));
@@ -94,7 +118,7 @@ function rarityRank(key: string): number {
 /** レア度順（ノーマル→レア→エピック→ウルトラレア→チャンピオン）、同じレア度はエリクサーの安い順 */
 export function compareRarity(a: string, b: string): number {
   const el = (k: string) => byKey.get(baseKey(k))?.elixir ?? 99;
-  return rarityRank(a) - rarityRank(b) || el(a) - el(b) || cardName(a).localeCompare(cardName(b));
+  return rarityRank(a) - rarityRank(b) || el(a) - el(b) || cardName(a).localeCompare(cardName(b), "ja");
 }
 export function sortByRarity(keys: string[]): string[] {
   return [...keys].sort(compareRarity);

@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { CardImg } from "@/components/CardImg";
-import { allCards, baseKey, cardByKey, compareRarity, sortByRarity, variantOf, withVariant } from "@/lib/cards";
+import { allCards, baseKey, cardMatches, cardByKey, compareRarity, sortByRarity, variantOf, withVariant } from "@/lib/cards";
 import type { Variant } from "@/lib/types";
 
 /** デッキ8枚の入力。rank の順にカードを並べ、used のカードは暗くする（同じマッチで使用済み） */
@@ -9,9 +9,9 @@ export function DeckPicker({ value, onChange, rank = [], used = new Set<string>(
   const [q, setQ] = useState("");
   const ordered = useMemo(() => {
     const r = new Map(rank.map((k, i) => [k, i]));
-    const s = q.trim().toLowerCase();
+    const s = q;
     return allCards()
-      .filter((c) => !s || c.name.toLowerCase().includes(s) || c.key.includes(s))
+      .filter((c) => cardMatches(c, s))
       .sort((a, b) => (r.get(a.key) ?? 999) - (r.get(b.key) ?? 999) || compareRarity(a.key, b.key));
   }, [rank, q]);
   const inDeck = new Set(value.map(baseKey));
@@ -44,7 +44,7 @@ export function DeckPicker({ value, onChange, rank = [], used = new Set<string>(
           })}
         </div>
       )}
-      <input type="search" placeholder="カード名で検索（英語）" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input type="search" placeholder="カード名で検索（ひらがな・カタカナ・英語）" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="grid">
         {ordered.map((c) => (
           <CardImg key={c.key} k={c.key} onClick={() => toggle(c.key)} dim={inDeck.has(c.key) || used.has(c.key)} />
