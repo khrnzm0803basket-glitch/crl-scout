@@ -1,6 +1,7 @@
 // ドラフト補助の「次の試合のおすすめ」。マッチ内の残りカードと、記録・API・プロ選手のデッキ、相手の傾向から出す。
 // デッキは通常・進化・ヒーローを同じカードとして扱う（大会ルール: 一度使ったカードは同じマッチで再使用不可）。
 import { allCards, baseKey, cardByKey, cardName } from "./cards";
+import { SPELL_WEAK, countersFor, weakTo } from "./cardKnowledge";
 import { conflicts, findCombos, type DeckGroup, type DraftMatch, type PoolDeck, type Usage } from "./draft";
 
 export type CardKind = "troop" | "spell" | "building";
@@ -18,12 +19,15 @@ export function cardKind(key: string): CardKind {
   return "troop";
 }
 
-// タワーに向かう主軸（ウィンコン）。新カードは公式APIの名前から作ったkeyで入る
+// 主軸（ウィンコン）= 建物・タワーに直接向かっていくカード（Nozo の定義 2026-12-21）
+// ジャイアント系・ゴーレム系・ラヴァ・迫撃砲・クロスボウ・ゴブリンバレル・スケルトンバレル・ウォールブレイカー・ロイヤルホグ
+// ＋定義に合う建物狙いのユニット（ホグライダー・エアバルーン・バトルラム・ラムライダー・ゴブリンドリル）、ディガー・スケルトンラッシュ（Nozo確認済み）
+// 新カードは公式APIの名前から作ったkeyで入る
 const WIN_CONDITIONS = new Set([
-  "giant", "golem", "balloon", "royal-giant", "hog-rider", "three-musketeers", "lava-hound", "miner", "ram-rider",
-  "battle-ram", "giant-skeleton", "skeleton-barrel", "wall-breakers", "royal-hogs", "goblin-giant", "elixir-golem",
-  "electro-giant", "x-bow", "mortar", "goblin-drill", "goblin-barrel", "graveyard", "pekka", "royal-recruits",
-  "goblin-machine", "rune-giant", "goblinstein", "suspicious-bush", "boss-bandit",
+  "giant", "royal-giant", "goblin-giant", "electro-giant", "rune-giant",
+  "golem", "elixir-golem", "minion-giant",
+  "lava-hound", "mortar", "x-bow", "goblin-barrel", "skeleton-barrel", "wall-breakers", "royal-hogs",
+  "hog-rider", "balloon", "battle-ram", "ram-rider", "goblin-drill", "miner", "graveyard",
 ]);
 export function isWinCondition(key: string): boolean {
   return WIN_CONDITIONS.has(baseKey(key));
@@ -61,12 +65,17 @@ export function readOpponent(usage: Usage, used: Set<string>): OppRead {
 
 // ---- 主軸カード・呪文 ----
 
-export type CoreCard = { key: string; count: number; rate: number | null; winRate: number | null; pros: number };
+export type CoreCard = { key: string; count: number; rate: number | null; winRate: number | null; pros: number; open?: boolean };
 
 const weight = (c: CoreCard) => (c.count ? c.count * ((c.count * (c.winRate ?? 0) + 1) / (c.count + 2)) : 0);
 
 /** まだ使える主軸カードと呪文を、自分の採用回数（なければプロ選手の使用数）の多い順に */
-export function coreCards(usage: Usage, used: Set<string>, pool: PoolDeck[]): { winCons: CoreCard[]; spells: CoreCard[] } {
+export function coreCards(
+  usage: Usage,
+  used: Set<string>,
+  pool: PoolDeck[],
+  oppUsed: Set<string> = new Set(),
+): { winCons: CoreCard[]; spells: CoreCard[] } {
   const proCount = new Map<string, number>();
   for (const d of pool) for (const k of new Set(d.deck.map(baseKey))) proCount.set(k, (proCount.get(k) ?? 0) + d.count);
   const mine = new Map(usage.cards.map((c) => [c.key, c]));
@@ -79,8 +88,17 @@ export function coreCards(usage: Usage, used: Set<string>, pool: PoolDeck[]): { 
     })
     // 使った回数が多く、勝てているものを上に（勝率は少ない回数でぶれないよう補正）
     .sort((a, b) => weight(b) - weight(a) || b.pros - a.pros);
+  // 相手が特に強いメタカードを使い切った主軸は「通りやすい」として先頭に
+  const winCons = list.filter((c) => isWinCondition(c.key));
+  for (const c of winCons) {
+    const m = countersFor([c.key])[0];
+    // 特に強いメタを使い切った、または（特に強いメタの指定がなければ）メタの半分以上を使い切った
+    const gone = m ? m.counters.filter((k) => oppUsed.has(k)).length : 0;
+    c.open = Boolean(m && (m.key.some((k) => oppUsed.has(k)) || (m.key.length === 0 && gone * 2 >= m.counters.length)));
+  }
+  winCons.sort((a, b) => Number(b.open) - Number(a.open));
   return {
-    winCons: list.filter((c) => isWinCondition(c.key)).slice(0, 8),
+    winCons: winCons.slice(0, 8),
     spells: list.filter((c) => cardKind(c.key) === "spell" && !isWinCondition(c.key)).slice(0, 8),
   };
 }
@@ -189,6 +207,7 @@ export function recommendDecks(inp: Input, limit = 5): DeckRec[] {
   const oppWin = new Map(opp.winCons.map((w) => [w.key, w.rate]));
   const oppLeft = (k: string) => !inp.oppUsed.has(k);
   const oppKnown = new Set(inp.oppUsage.cards.map((c) => c.key)); // 相手が使ったことのあるカード
+  const oppCardRate = new Map(inp.oppUsage.cards.map((c) => [c.key, c.rate]));
 
   const recs: DeckRec[] = [];
   for (const [id, c] of cands) {
@@ -231,6 +250,41 @@ export function recommendDecks(inp: Input, limit = 5): DeckRec[] {
       score -= 0.3 * Math.min(hardList.length, 3);
       warnings.push(`苦戦したカードを相手がまだ使える：${hardList.slice(0, 3).map(([k]) => cardName(k)).join("、")}`);
     }
+    // 呪文に弱いユニット：相手がまだ使える呪文（使ったことがあるもの。記録がなければ全部）に弱いカードが入っていれば注意
+    for (const spell of Object.keys(SPELL_WEAK)) {
+      // 逆向き：相手がこのマッチでその呪文を使い切っていれば、弱いユニットが活きるので加点
+      if (!oppLeft(spell)) {
+        const weak = weakTo(spell, c.deck);
+        if (weak.length > 0) {
+          score += 0.3 * weak.length;
+          reasons.push(`相手はもう${cardName(spell)}を使えない：${weak.map(cardName).join("、")}が活きる`);
+        }
+        continue;
+      }
+      if (oppKnown.size > 0 && !oppKnown.has(spell)) continue;
+      const weak = weakTo(spell, c.deck);
+      if (weak.length === 0) continue;
+      const rate = oppCardRate.get(spell) ?? 0.3;
+      score -= 0.6 * rate * weak.length;
+      warnings.push(`相手がまだ${cardName(spell)}を使える（採用率${pctText(rate)}）：${weak.map(cardName).join("、")}が弱い`);
+    }
+
+    // 主軸へのメタカード：相手がまだ使える（使ったことがあるもの。記録がなければ全部）なら注意
+    for (const { winCon, counters, key } of countersFor(c.deck)) {
+      // 相手がこのマッチでメタカードを使い切っていれば、その主軸は通りやすいので加点（特に強いメタなら大きく）
+      const gone = counters.filter((k) => !oppLeft(k));
+      if (gone.length > 0) {
+        const goneKey = gone.filter((k) => key.includes(k));
+        score += 0.3 * gone.length + 0.9 * goneKey.length;
+        reasons.push(`相手はもう${gone.map(cardName).join("・")}を使えない：${cardName(winCon)}が通りやすい`);
+      }
+      const live = counters.filter((k) => oppLeft(k) && (oppKnown.size === 0 || oppKnown.has(k)));
+      if (live.length === 0) continue;
+      const rate = Math.max(...live.map((k) => oppCardRate.get(k) ?? 0.3));
+      score -= 0.8 * rate;
+      warnings.push(`相手がまだ${live.map(cardName).join("・")}を使える：${cardName(winCon)}に強い`);
+    }
+
     c.swaps.forEach((s) => warnings.push(`使用済みの${cardName(s.out)}を${cardName(s.in)}に入れ替え`));
     recs.push({ id, deck: c.deck, swaps: c.swaps, score, selfCount, selfWins, proPlayers: pro?.players ?? [], reasons, warnings });
   }
