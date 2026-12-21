@@ -123,7 +123,7 @@ export type PlayerReport = {
   decks: (Tally & { deck: string[] })[]; // 同じ8枚のデッキ
   archetypes: ArchReport[];
   oppHard: { key: string; count: number }[]; // 全体できつかった相手カード
-  byGameNo: { n: number; games: number; archs: Tally[] }[]; // 何戦目にどの型を出すか
+  byGameNo: { n: number; games: number; wins: number; decided: number; archs: Tally[]; cards: Tally[] }[]; // デュエル内の何戦目ごとの合計（勝敗・出した型・使ったカード）
   afterWin: Tally[]; // 勝った直後に出した型
   afterLoss: Tally[]; // 負けた直後に出した型
   decider: Tally[]; // 最終戦（1-1 / 2-2）で出した型
@@ -162,8 +162,16 @@ export function report(games: PGame[]): PlayerReport {
 
   const maxN = Math.max(0, ...games.map((g) => g.n));
   const byGameNo = Array.from({ length: maxN }, (_, i) => {
-    const gs = games.filter((g) => g.n === i + 1 && g.myDeck.length);
-    return { n: i + 1, games: gs.length, archs: tally(gs, (g) => [g.myArch]) };
+    const all = games.filter((g) => g.n === i + 1);
+    const gs = all.filter((g) => g.myDeck.length);
+    return {
+      n: i + 1,
+      games: all.length,
+      wins: all.filter((g) => g.result === "win").length,
+      decided: all.filter((g) => g.result).length,
+      archs: tally(gs, (g) => [g.myArch]),
+      cards: tally(gs, (g) => g.myDeck.map(baseKey)),
+    };
   });
 
   const wcCount = new Map<string, number[]>();
