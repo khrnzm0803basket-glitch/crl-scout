@@ -15,6 +15,9 @@ export const SPELL_WEAK: Record<string, string[]> = {
   // 2026-12-21 Nozo: ザップ・レイジに弱い = スケ部、コウモリ、ギャング、槍ゴブ
   zap: ["skeleton-army", "bats", "goblin-gang", "spear-goblins"],
   rage: ["skeleton-army", "bats", "goblin-gang", "spear-goblins"],
+  // 2026-12-21 Nozo: ヴォイドは単体ユニット全般に強いが、複数体のカードや建物の突破には向かない。現環境ではアチャクイ対策。
+  // 注意が多くなりすぎないよう、今はアーチャークイーンだけ（新カードのため key は公式API名から作る "void"）
+  void: ["archer-queen"],
   // ポイズンは弱いカードを決めにくいので入れない（Nozo）
 };
 
