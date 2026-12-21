@@ -10,6 +10,9 @@ export type RecordPlayer = {
   team?: string;
   side: PlayerSide;
   addedAt: string;
+  // 練習の取り込みで手で直した内容（対戦時刻 ISO で指定）
+  excludedBattles?: string[]; // リマッチなどで数えない試合
+  duelStarts?: string[]; // ここから新しいデュエルとして区切る試合
 };
 
 /** practice: クラン内フレバト / tournament: 大会 */

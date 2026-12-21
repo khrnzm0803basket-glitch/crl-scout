@@ -4,6 +4,7 @@ import { readRecords } from "@/lib/recordStore";
 import { normalizeTag } from "@/lib/store";
 import { getBattlelog, loadCards, parseBattleTime } from "@/lib/crApi";
 import { keyFromApiCard } from "@/lib/cards";
+import { splitDuels } from "@/lib/duels";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,8 @@ export type ImportBattle = {
   ourCrowns: number;
   oppCrowns: number;
   imported: boolean;
+  excluded: boolean; // リマッチなどで数えない（手で外した）
+  duelStart: boolean; // 手でここからデュエルを区切った
 };
 /** 同じ相手と続けて戦ったひとまとまり。練習は3試合ごとに1デュエル（BO3）として区切る */
 export type ImportGroup = { oppTag: string; oppName: string; battles: ImportBattle[]; duels: ImportBattle[][] };
@@ -37,6 +40,9 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: (e as Error).message }, { status: 502 });
   }
   const db = await readRecords();
+  const player = db.players.find((p) => p.tag === tag);
+  const excluded = new Set(player?.excludedBattles ?? []);
+  const starts = new Set(player?.duelStarts ?? []);
   const used = new Set(db.matches.filter((m) => m.ourTag === tag).flatMap((m) => m.games.map((g) => g.battleTime).filter(Boolean)));
 
   const battles: ImportBattle[] = log
@@ -55,6 +61,8 @@ export async function GET(req: Request) {
         ourCrowns: me.crowns,
         oppCrowns: op.crowns,
         imported: used.has(t),
+        excluded: excluded.has(t),
+        duelStart: starts.has(t),
       };
     })
     .sort((a, b) => a.battleTime.localeCompare(b.battleTime));
@@ -66,9 +74,7 @@ export async function GET(req: Request) {
     if (last && prev && last.oppTag === b.oppTag && Date.parse(b.battleTime) - Date.parse(prev.battleTime) <= GAP_MS) last.battles.push(b);
     else groups.push({ oppTag: b.oppTag, oppName: b.oppName, battles: [b], duels: [] });
   }
-  for (const g of groups) {
-    for (let i = 0; i < g.battles.length; i += GAMES_PER_DUEL) g.duels.push(g.battles.slice(i, i + GAMES_PER_DUEL));
-  }
+  for (const g of groups) g.duels = splitDuels(g.battles, GAMES_PER_DUEL);
   groups.reverse(); // 新しい順
   return NextResponse.json({ groups });
 }

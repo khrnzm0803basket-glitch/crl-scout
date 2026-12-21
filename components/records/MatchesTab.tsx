@@ -115,6 +115,21 @@ function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; ref
   const canAdd = nextN <= m.format && m.status === "live";
   const editing = editN ?? (canAdd ? nextN : null);
 
+  // 同じ2人の他のマッチ（新しい順）。リマッチなどで試合を移すとき用
+  const moveTargets = db.matches
+    .filter((x) => x.id !== m.id && x.ourTag === m.ourTag && x.oppTag === m.oppTag)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 15);
+  const run = async (body: Record<string, unknown>) => {
+    setMsg(null);
+    try {
+      await act(body);
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+    refresh();
+  };
+
   const fetchGame = async (n: number) => {
     setMsg("APIから探しています…");
     try {
@@ -168,6 +183,25 @@ function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; ref
             <div className="stack" style={{ gap: 4 }}>
               <button className="btn ghost small" onClick={() => setEditN(g.n)}>直す</button>
               <button className="btn ghost small" onClick={() => fetchGame(g.n)} title="試合後、公式APIのバトルログからデッキとクラウンを入れる">APIで補完</button>
+              <span className="row" style={{ gap: 4 }}>
+                <button className="btn ghost small" title="1つ前と入れ替える" disabled={g.n === 1} onClick={() => run({ action: "moveGame", matchId: m.id, n: g.n, dir: -1 })}>↑</button>
+                <button className="btn ghost small" title="1つ後ろと入れ替える" disabled={g.n === m.games.length} onClick={() => run({ action: "moveGame", matchId: m.id, n: g.n, dir: 1 })}>↓</button>
+              </span>
+              {moveTargets.length > 0 && (
+                <select
+                  value=""
+                  title="別のマッチ（デュエル）へ移す"
+                  onChange={(e) => e.target.value && run({ action: "moveGameTo", matchId: m.id, n: g.n, toMatchId: e.target.value })}
+                  style={{ fontSize: 12, maxWidth: 120 }}
+                >
+                  <option value="">別のマッチへ移す</option>
+                  {moveTargets.map((t) => (
+                    <option key={t.id} value={t.id} disabled={t.games.length >= t.format}>
+                      {t.date}{t.games[0]?.battleTime ? ` ${new Date(t.games[0].battleTime).toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" })}` : ""} {matchScore(t).wins}-{matchScore(t).losses}（{t.games.length}試合）
+                    </option>
+                  ))}
+                </select>
+              )}
               <button className="btn ghost small" onClick={() => confirm(`第${g.n}試合を削除しますか？`) && act({ action: "deleteGame", matchId: m.id, n: g.n }).then(refresh)}>削除</button>
             </div>
           </div>
