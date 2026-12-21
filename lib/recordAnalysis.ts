@@ -116,6 +116,7 @@ export type PlayerReport = {
   played: number; // デッキを記録した試合数
   matches: number;
   matchWins: number;
+  matchLosses: number;
   wins: number;
   decided: number;
   cards: Tally[]; // カード採用率（通常・進化・ヒーローは同じカード）
@@ -134,11 +135,14 @@ export function report(games: PGame[]): PlayerReport {
   const decided = games.filter((g) => g.result).length;
   const wins = games.filter((g) => g.result === "win").length;
   const matchIds = [...new Set(games.map((g) => g.matchId))];
-  const matchWins = matchIds.filter((id) => {
+  let matchWins = 0;
+  let matchLosses = 0;
+  for (const id of matchIds) {
     const gs = games.filter((g) => g.matchId === id);
-    const w = gs.filter((g) => g.result === "win").length;
-    return w >= Math.ceil(gs[0].format / 2);
-  }).length;
+    const need = Math.ceil(gs[0].format / 2);
+    if (gs.filter((g) => g.result === "win").length >= need) matchWins++;
+    else if (gs.filter((g) => g.result === "loss").length >= need) matchLosses++;
+  }
 
   const deckKey = (d: string[]) => d.map(baseKey).sort().join(",");
   const decks = tally(games.filter((g) => g.myDeck.length === 8), (g) => [deckKey(g.myDeck)]).map((t) => ({
@@ -181,6 +185,7 @@ export function report(games: PGame[]): PlayerReport {
     played: played.length,
     matches: matchIds.length,
     matchWins,
+    matchLosses,
     wins,
     decided,
     cards: tally(played, (g) => g.myDeck.map(baseKey)),

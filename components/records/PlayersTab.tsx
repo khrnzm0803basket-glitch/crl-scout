@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Deck } from "@/components/CardImg";
 import type { PlayerSide } from "@/lib/records";
-import type { ImportGroup } from "@/app/api/records/battles/route";
+import type { ImportBattle, ImportGroup } from "@/app/api/records/battles/route";
 import { act, SIDE_LABEL, type RecordsState } from "./useRecords";
 
 export function PlayersTab({ db, refresh }: { db: RecordsState; refresh: () => void }) {
@@ -82,63 +82,133 @@ function ImportPanel({ db, tag, refresh }: { db: RecordsState; tag: string; refr
       setLoading(false);
     }
   };
-  const importGroup = async (g: ImportGroup) => {
-    const fresh = g.battles.filter((b) => !b.imported);
+  const importDuel = async (g: ImportGroup, duel: ImportBattle[]) => {
+    const fresh = duel.filter((b) => !b.imported);
+    if (fresh.length === 0) return;
+    if (!db.players.some((p) => p.tag === g.oppTag)) await act({ action: "addPlayer", tag: g.oppTag, side: "opponent", name: g.oppName });
+    await act({
+      action: "createMatch",
+      ourTag: tag,
+      oppTag: g.oppTag,
+      kind: "practice",
+      format: 3,
+      date: new Date(Date.parse(fresh[0].battleTime) + 9 * 3600_000).toISOString().slice(0, 10),
+      status: "done",
+      games: fresh.map((b) => ({
+        ourDeck: b.ourDeck,
+        oppDeck: b.oppDeck,
+        ourCrowns: b.ourCrowns,
+        oppCrowns: b.oppCrowns,
+        result: gameResult(b),
+        source: "api",
+        battleTime: b.battleTime,
+      })),
+    });
+  };
+  const run = async (fn: () => Promise<void>) => {
+    setErr(null);
     try {
-      if (!db.players.some((p) => p.tag === g.oppTag)) await act({ action: "addPlayer", tag: g.oppTag, side: "opponent", name: g.oppName });
-      await act({
-        action: "createMatch",
-        ourTag: tag,
-        oppTag: g.oppTag,
-        kind: "practice",
-        format: fresh.length > 3 ? 5 : 3,
-        date: new Date(Date.parse(fresh[0].battleTime) + 9 * 3600_000).toISOString().slice(0, 10),
-        status: "done",
-        games: fresh.map((b) => ({
-          ourDeck: b.ourDeck,
-          oppDeck: b.oppDeck,
-          ourCrowns: b.ourCrowns,
-          oppCrowns: b.oppCrowns,
-          result: b.ourCrowns > b.oppCrowns ? "win" : b.ourCrowns < b.oppCrowns ? "loss" : null,
-          source: "api",
-          battleTime: b.battleTime,
-        })),
-      });
-      refresh();
-      load();
+      await fn();
     } catch (e) {
       setErr((e as Error).message);
     }
+    refresh();
+    load();
   };
   const name = db.players.find((p) => p.tag === tag)?.name ?? "#" + tag;
+  const all = groups?.flatMap((g) => g.duels) ?? [];
+  const total = duelTotals(all);
+  const freshDuels = groups?.flatMap((g) => g.duels.filter((d) => d.length === 3 && d.some((b) => !b.imported)).map((d) => [g, d] as const)) ?? [];
   return (
     <section className="panel">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h2 style={{ margin: 0 }}>{name} のクラン内フレバトを取り込む</h2>
-        <button className="btn small" onClick={load} disabled={loading}>{loading ? "取得中…" : groups ? "読み直す" : "バトルログを読む"}</button>
+        <span className="row" style={{ gap: 6 }}>
+          {freshDuels.length > 1 && (
+            <button className="btn small" onClick={() => run(async () => { for (const [g, d] of freshDuels) await importDuel(g, d); })}>
+              3試合そろったデュエルをまとめて取り込む（{freshDuels.length}）
+            </button>
+          )}
+          <button className="btn small ghost" onClick={load} disabled={loading}>{loading ? "取得中…" : groups ? "読み直す" : "バトルログを読む"}</button>
+        </span>
       </div>
-      <p className="muted">公式APIのバトルログ（直近25戦程度）から、クランメイト戦とフレンド戦を同じ相手ごとにまとめて出します。30分以内に続けて戦った試合を1マッチとみなします。</p>
+      <p className="muted">公式APIのバトルログ（直近25戦程度）から、クランメイト戦とフレンド戦を出します。同じ相手と30分以内に続けて戦った試合を古い順に3試合ずつ区切り、1デュエル（BO3）として数えます。</p>
+      {groups && groups.length > 0 && (
+        <div className="stats" style={{ marginBottom: 10 }}>
+          <div className="stat"><b>{total.duelW}勝{total.duelL}敗</b><span className="muted">デュエル（{all.length}回{total.partial ? `、うち途中${total.partial}` : ""}）</span></div>
+          <div className="stat"><b>{total.gameW}勝{total.gameL}敗</b><span className="muted">試合（{total.games}試合）</span></div>
+        </div>
+      )}
       {err && <p className="err">{err}</p>}
       {groups?.length === 0 && <p className="muted">対象の対戦がありません。</p>}
       {groups?.map((g) => {
-        const fresh = g.battles.filter((b) => !b.imported).length;
+        const t = duelTotals(g.duels);
         return (
-          <div key={g.battles[0].battleTime} className="game" style={{ gridTemplateColumns: "1fr auto" }}>
-            <div className="stack" style={{ gap: 4 }}>
-              <b>vs {g.oppName} <span className="muted">#{g.oppTag} ・{new Date(g.battles[0].battleTime).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })} ・{g.battles.length}試合</span></b>
-              {g.battles.map((b) => (
-                <div key={b.battleTime} className="row" style={{ gap: 6, opacity: b.imported ? 0.4 : 1 }}>
-                  <span className={b.ourCrowns > b.oppCrowns ? "res-win" : "res-loss"} style={{ width: 36 }}>{b.ourCrowns}-{b.oppCrowns}</span>
-                  <Deck cards={b.ourDeck} size={26} />
-                  <span className="muted">vs</span>
-                  <Deck cards={b.oppDeck} size={26} />
+          <div key={g.battles[0].battleTime} className="stack" style={{ gap: 6, marginBottom: 14 }}>
+            <b>
+              vs {g.oppName} <span className="muted">#{g.oppTag} ・{new Date(g.battles[0].battleTime).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" })} ・{g.battles.length}試合</span>
+              {"　"}デュエル {t.duelW}勝{t.duelL}敗 <span className="muted">（試合 {t.gameW}勝{t.gameL}敗）</span>
+            </b>
+            {g.duels.map((d, i) => {
+              const s = duelScore(d);
+              const fresh = d.filter((b) => !b.imported).length;
+              return (
+                <div key={d[0].battleTime} className="game" style={{ gridTemplateColumns: "90px 1fr auto" }}>
+                  <div>
+                    <b>デュエル{i + 1}</b>
+                    <br />
+                    <span className={s.result === "win" ? "res-win" : s.result === "loss" ? "res-loss" : "muted"}>
+                      {s.result === "win" ? "勝ち" : s.result === "loss" ? "負け" : "未決"} {s.w}-{s.l}
+                    </span>
+                    {d.length < 3 && <><br /><span className="muted" style={{ fontSize: 11 }}>途中（{d.length}/3試合）</span></>}
+                  </div>
+                  <div className="stack" style={{ gap: 4 }}>
+                    {d.map((b) => (
+                      <div key={b.battleTime} className="row" style={{ gap: 6, opacity: b.imported ? 0.4 : 1 }}>
+                        <span className={b.ourCrowns > b.oppCrowns ? "res-win" : "res-loss"} style={{ width: 36 }}>{b.ourCrowns}-{b.oppCrowns}</span>
+                        <Deck cards={b.ourDeck} size={26} />
+                        <span className="muted">vs</span>
+                        <Deck cards={b.oppDeck} size={26} />
+                      </div>
+                    ))}
+                  </div>
+                  {fresh > 0 ? (
+                    <button className="btn small" onClick={() => run(() => importDuel(g, d))}>取り込む{d.length < 3 ? "（途中）" : ""}</button>
+                  ) : (
+                    <span className="muted">取り込み済み</span>
+                  )}
                 </div>
-              ))}
-            </div>
-            {fresh > 0 ? <button className="btn small" onClick={() => importGroup(g)}>取り込む（{fresh}試合）</button> : <span className="muted">取り込み済み</span>}
+              );
+            })}
           </div>
         );
       })}
     </section>
   );
+}
+
+function gameResult(b: ImportBattle): "win" | "loss" | null {
+  return b.ourCrowns > b.oppCrowns ? "win" : b.ourCrowns < b.oppCrowns ? "loss" : null;
+}
+
+/** デュエル1回分のスコア。2勝した側が勝ち（BO3） */
+function duelScore(d: ImportBattle[]) {
+  const w = d.filter((b) => gameResult(b) === "win").length;
+  const l = d.filter((b) => gameResult(b) === "loss").length;
+  const result: "win" | "loss" | null = w >= 2 ? "win" : l >= 2 ? "loss" : null;
+  return { w, l, result };
+}
+
+function duelTotals(duels: ImportBattle[][]) {
+  let duelW = 0, duelL = 0, gameW = 0, gameL = 0, games = 0, partial = 0;
+  for (const d of duels) {
+    const s = duelScore(d);
+    if (s.result === "win") duelW++;
+    else if (s.result === "loss") duelL++;
+    if (d.length < 3) partial++;
+    gameW += s.w;
+    gameL += s.l;
+    games += d.length;
+  }
+  return { duelW, duelL, gameW, gameL, games, partial };
 }

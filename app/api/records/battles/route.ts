@@ -1,4 +1,4 @@
-// 選手のバトルログから1対1の対戦を取り、同じ相手と続けて行った試合をまとめて返す（練習の取り込み用）
+// 選手のバトルログから1対1の対戦を取り、同じ相手と続けて行った試合をまとめ、3試合ごとに1デュエルに区切って返す（練習の取り込み用）
 import { NextResponse } from "next/server";
 import { readRecords } from "@/lib/recordStore";
 import { normalizeTag } from "@/lib/store";
@@ -18,7 +18,10 @@ export type ImportBattle = {
   oppCrowns: number;
   imported: boolean;
 };
-export type ImportGroup = { oppTag: string; oppName: string; battles: ImportBattle[] };
+/** 同じ相手と続けて戦ったひとまとまり。練習は3試合ごとに1デュエル（BO3）として区切る */
+export type ImportGroup = { oppTag: string; oppName: string; battles: ImportBattle[]; duels: ImportBattle[][] };
+
+const GAMES_PER_DUEL = 3;
 
 const GAP_MS = 30 * 60_000; // 同じ相手との試合がこの間隔以内なら同じマッチとみなす（推測）
 
@@ -61,7 +64,10 @@ export async function GET(req: Request) {
     const last = groups.at(-1);
     const prev = last?.battles.at(-1);
     if (last && prev && last.oppTag === b.oppTag && Date.parse(b.battleTime) - Date.parse(prev.battleTime) <= GAP_MS) last.battles.push(b);
-    else groups.push({ oppTag: b.oppTag, oppName: b.oppName, battles: [b] });
+    else groups.push({ oppTag: b.oppTag, oppName: b.oppName, battles: [b], duels: [] });
+  }
+  for (const g of groups) {
+    for (let i = 0; i < g.battles.length; i += GAMES_PER_DUEL) g.duels.push(g.battles.slice(i, i + GAMES_PER_DUEL));
   }
   groups.reverse(); // 新しい順
   return NextResponse.json({ groups });

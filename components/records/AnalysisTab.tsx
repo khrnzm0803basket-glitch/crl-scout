@@ -44,8 +44,8 @@ export function AnalysisTab({ db }: { db: RecordsState }) {
                 </div>
               </div>
               <div className="stats" style={{ marginTop: 10 }}>
-                <div className="stat"><b>{r.matches}</b><span className="muted">マッチ（{r.matchWins}勝）</span></div>
-                <div className="stat"><b>{r.games}</b><span className="muted">試合</span></div>
+                <div className="stat"><b>{r.matchWins}勝{r.matchLosses}敗</b><span className="muted">デュエル（{r.matches}回）・勝率 {pct(r.matchWins + r.matchLosses ? r.matchWins / (r.matchWins + r.matchLosses) : null)}</span></div>
+                <div className="stat"><b>{r.wins}勝{r.decided - r.wins}敗</b><span className="muted">試合（{r.games}試合）</span></div>
                 <div className="stat"><b>{pct(r.decided ? r.wins / r.decided : null)}</b><span className="muted">試合の勝率</span></div>
               </div>
             </section>
