@@ -1,9 +1,9 @@
 // カードの相性知識（Nozo に教えてもらった内容）。ドラフト補助のおすすめの注意点に使う。
-// 新しい呪文を足すときは SPELL_WEAK に「呪文のkey: [弱いユニットのkey, ...]」を1行追加する。
+// 新しい呪文（やユニット）を足すときは SPELL_WEAK に「そのカードのkey: [それに弱いユニットのkey, ...]」を1行追加する。
 // key の後ろに ":normal" を付けると、通常版だけ（進化・ヒーロー版は弱くない）という意味。
 import { baseKey, variantOf } from "./cards";
 
-/** 呪文 → その呪文に弱いユニット */
+/** 呪文（またはユニット） → それに弱いユニット */
 export const SPELL_WEAK: Record<string, string[]> = {
   // 2026-12-21 Nozo: アチャクイ、ネクロ、エンプ、ライドラ、進化以外のウィザード、フェニ、三銃士
   lightning: ["archer-queen", "witch", "spirit-empress", "electro-dragon", "wizard:normal", "phoenix", "three-musketeers"],
@@ -18,6 +18,14 @@ export const SPELL_WEAK: Record<string, string[]> = {
   // 2026-12-21 Nozo: ヴォイドは単体ユニット全般に強いが、複数体のカードや建物の突破には向かない。現環境ではアチャクイ対策。
   // 注意が多くなりすぎないよう、今はアーチャークイーンだけ（新カードのため key は公式API名から作る "void"）
   void: ["archer-queen"],
+  // 2026-12-21 Nozo: ユニット同士の相性もここに入れる（呪文以外のカードでも同じ形）
+  // ペッカ、メガナイト、ミニペッカなどの直接攻撃系には浪人スサノオ（公式API名 Ronin）が強い
+  ronin: ["pekka", "mega-knight", "mini-pekka"],
+  // 遠距離カードには基本モンクが強い（弾を跳ね返す）
+  monk: [
+    "musketeer", "wizard", "ice-wizard", "princess", "dart-goblin", "magic-archer", "firecracker",
+    "hunter", "executioner", "archer-queen", "three-musketeers", "archers", "flying-machine", "spear-goblins",
+  ],
   // ポイズンは弱いカードを決めにくいので入れない（Nozo）
 };
 
