@@ -138,3 +138,36 @@ export function compareRarity(a: string, b: string): number {
 export function sortByRarity(keys: string[]): string[] {
   return [...keys].sort(compareRarity);
 }
+
+function isSpell(key: string): boolean {
+  const c = byKey.get(baseKey(key));
+  if (!c) return false;
+  return c.type ? c.type.toLowerCase() === "spell" : Math.floor(c.id / 1_000_000) === 28;
+}
+function isHeroOrChampion(key: string): boolean {
+  return variantOf(key) === "hero" || (byKey.get(baseKey(key))?.rarity ?? "").toLowerCase() === "champion";
+}
+/**
+ * デッキの並び順（Nozo指定）：
+ * 進化 → ヒーローかチャンピオン → 2枚目の進化 → 呪文以外をエリクサーの重い順 → 呪文をエリクサーの多い順。
+ * 該当がない枠は詰める。
+ */
+export function sortDeck(keys: string[]): string[] {
+  const el = (k: string) => byKey.get(baseKey(k))?.elixir ?? 0;
+  const heavy = (a: string, b: string) => el(b) - el(a) || cardName(a).localeCompare(cardName(b), "ja");
+  const rest = [...keys];
+  const take = (pred: (k: string) => boolean) => {
+    const cand = rest.filter(pred).sort(heavy);
+    if (!cand.length) return [];
+    rest.splice(rest.indexOf(cand[0]), 1);
+    return [cand[0]];
+  };
+  const evo = (k: string) => variantOf(k) === "evo";
+  const head = take(evo);
+  const hero = take((k) => variantOf(k) === "hero");
+  head.push(...(hero.length ? hero : take(isHeroOrChampion)));
+  head.push(...take(evo));
+  const troops = rest.filter((k) => !isSpell(k)).sort(heavy);
+  const spells = rest.filter(isSpell).sort(heavy);
+  return [...head, ...troops, ...spells];
+}

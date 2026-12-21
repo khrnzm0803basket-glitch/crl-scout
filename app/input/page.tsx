@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { useSharedState, useAnalysis, post } from "@/components/client";
 import { CardImg } from "@/components/CardImg";
-import { allCards, baseKey, cardMatches, cardByKey, compareRarity, sortByRarity, variantOf, withVariant } from "@/lib/cards";
+import { allCards, baseKey, cardMatches, cardByKey, compareRarity, variantOf, withVariant, sortDeck } from "@/lib/cards";
 import type { Variant } from "@/lib/types";
 import type { GameResult } from "@/lib/types";
 
@@ -37,10 +37,10 @@ export default function MobileInput() {
   // 同じカードの通常・進化・ヒーローは1枚として扱う
   const toggle = (k: string) => {
     const b = baseKey(k);
-    setDeck((d) => (d.some((x) => baseKey(x) === b) ? d.filter((x) => baseKey(x) !== b) : d.length < 8 ? sortByRarity([...d, b]) : d));
+    setDeck((d) => (d.some((x) => baseKey(x) === b) ? d.filter((x) => baseKey(x) !== b) : d.length < 8 ? sortDeck([...d, b]) : d));
     setQ("");
   };
-  const setVariant = (i: number, v: Variant) => setDeck((d) => d.map((x, j) => (j === i ? withVariant(x, variantOf(x) === v ? "normal" : v) : x)));
+  const setVariant = (i: number, v: Variant) => setDeck((d) => sortDeck(d.map((x, j) => (j === i ? withVariant(x, variantOf(x) === v ? "normal" : v) : x))));
   const inDeck = new Set(deck.map(baseKey));
   const reset = () => {
     setDeck([]);
