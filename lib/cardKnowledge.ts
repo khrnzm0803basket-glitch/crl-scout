@@ -45,6 +45,9 @@ export const WIN_CON_COUNTERS: Record<string, string[]> = {
   // 2026-12-21 Nozo: 空の主軸（バルーン、ラヴァ、ガゴジャイ）にはゴブ小屋、テスラ、インフェ、インドラ、コウモリが強い
   balloon: ["goblin-hut", "tesla", "inferno-tower", "inferno-dragon", "bats"],
   "lava-hound": ["goblin-hut", "tesla", "inferno-tower", "inferno-dragon", "bats"],
+  // 2026-12-21 Nozo: ラム（ラムライダー）、攻城（攻城バーバリアン=バトルラム）にはノックバックできるカードが強い
+  "ram-rider": ["bowler", "electro-wizard", "mega-knight", "the-log", "giant-snowball"],
+  "battle-ram": ["bowler", "electro-wizard", "mega-knight", "the-log", "giant-snowball"],
   "minion-giant": ["goblin-hut", "tesla", "inferno-tower", "inferno-dragon", "bats"], // ガーゴイルジャイアント（公式API名 Minion Giant）
 };
 
