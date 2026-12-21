@@ -23,7 +23,7 @@ export const SPELL_WEAK: Record<string, string[]> = {
   ronin: ["pekka", "mega-knight", "mini-pekka"],
   // 遠距離カードには基本モンクが強い（弾を跳ね返す）
   monk: [
-    "musketeer", "wizard", "ice-wizard", "electro-wizard", "princess", "dart-goblin", "magic-archer", "firecracker",
+    "musketeer", "wizard", "ice-wizard", "princess", "dart-goblin", "magic-archer", "firecracker",
     "hunter", "executioner", "archer-queen", "three-musketeers", "archers", "flying-machine", "spear-goblins",
   ],
   // ポイズンは弱いカードを決めにくいので入れない（Nozo）
