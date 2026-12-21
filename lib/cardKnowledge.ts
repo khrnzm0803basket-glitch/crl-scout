@@ -9,6 +9,10 @@ export const SPELL_WEAK: Record<string, string[]> = {
   lightning: ["archer-queen", "witch", "spirit-empress", "electro-dragon", "wizard:normal", "phoenix", "three-musketeers"],
   // 2026-12-21 Nozo: ザッピー、マザネク、スケドラ、マジアチャ、ホバ、ロイホグ、アイウィズ、ガゴ群れ
   fireball: ["zappies", "mother-witch", "skeleton-dragons", "magic-archer", "flying-machine", "royal-hogs", "ice-wizard", "minion-horde"],
+  // 2026-12-21 Nozo: 矢の雨・ヴァインに弱い = 吹き矢、プリンセス、ロケ砲、ガゴ、ガゴ群れ、ボンバー、アーチャー
+  arrows: ["dart-goblin", "princess", "firecracker", "minions", "minion-horde", "bomber", "archers"],
+  vines: ["dart-goblin", "princess", "firecracker", "minions", "minion-horde", "bomber", "archers"],
+  // ポイズンは弱いカードを決めにくいので入れない（Nozo）
 };
 
 /** デッキの中で、その呪文に弱いカード（デッキでの表記のまま） */
