@@ -7,15 +7,36 @@ import { gamesOf, report } from "@/lib/recordAnalysis";
 import { act, playerLabel, KIND_LABEL, type RecordsState } from "./useRecords";
 import { DeckPicker, CardChooser } from "./DeckPicker";
 
+/** 並べ替え用の時刻。APIの対戦時刻があればそれ、なければ日付と作成時刻 */
+const whenOf = (m: RecordMatch) => {
+  const t = m.games.map((g) => g.battleTime).filter(Boolean).sort()[0];
+  return t ?? `${m.date}T${m.createdAt.slice(11)}`;
+};
+const timeLabel = (m: RecordMatch) => {
+  const t = m.games.map((g) => g.battleTime).filter(Boolean).sort()[0];
+  return t ? new Date(t).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : m.date;
+};
+
 const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10); // 日本時間の日付
 
 export function MatchesTab({ db, refresh }: { db: RecordsState; refresh: () => void }) {
   const [sel, setSel] = useState<string | null>(null);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const sorted = useMemo(
-    () => [...db.matches].sort((a, b) => (a.status === b.status ? b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) : a.status === "live" ? -1 : 1)),
+    () => [...db.matches].sort((a, b) => (a.status === b.status ? whenOf(b).localeCompare(whenOf(a)) : a.status === "live" ? -1 : 1)),
     [db.matches],
   );
   const current = db.matches.find((m) => m.id === sel) ?? sorted.find((m) => m.status === "live") ?? null;
+  // 「選手 vs 相手」ごとにまとめる。まとまりは新しい順、中のデュエルは古い順
+  const groups = useMemo(() => {
+    const map = new Map<string, RecordMatch[]>();
+    for (const m of sorted) {
+      const k = `${m.ourTag}|${m.oppTag}`;
+      map.set(k, [...(map.get(k) ?? []), m]);
+    }
+    return [...map.entries()].map(([key, ms]) => ({ key, ms: [...ms].sort((a, b) => whenOf(a).localeCompare(whenOf(b))) }));
+  }, [sorted]);
+  const curKey = current ? `${current.ourTag}|${current.oppTag}` : null;
 
   return (
     <div className="layout">
@@ -24,26 +45,55 @@ export function MatchesTab({ db, refresh }: { db: RecordsState; refresh: () => v
         <div>
           <h2>マッチ一覧</h2>
           {sorted.length === 0 && <p className="muted">まだ記録がありません。</p>}
-          <ul className="plist">
-            {sorted.map((m) => {
+          {groups.map(({ key, ms }) => {
+            const first = ms[0];
+            const isOpen = open[key] ?? key === curKey;
+            let w = 0;
+            let l = 0;
+            for (const m of ms) {
               const s = matchScore(m);
-              return (
-                <li key={m.id} className={current?.id === m.id ? "active" : ""} onClick={() => setSel(m.id)}>
+              const need = Math.ceil(m.format / 2);
+              if (s.wins >= need) w++;
+              else if (s.losses >= need) l++;
+            }
+            return (
+              <div key={key} style={{ marginTop: 8 }}>
+                <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap", cursor: "pointer", padding: "6px 8px", borderRadius: 6, background: "#1a2236" }} onClick={() => setOpen({ ...open, [key]: !isOpen })}>
                   <span>
-                    {playerLabel(db, m.ourTag)} vs {playerLabel(db, m.oppTag)}
+                    {isOpen ? "▾" : "▸"} <b>{playerLabel(db, first.ourTag)} vs {playerLabel(db, first.oppTag)}</b>
                     <br />
-                    <span className="muted" style={{ fontSize: 11 }}>
-                      {m.date} ・{KIND_LABEL[m.kind]}{m.event ? ` ・${m.event}` : ""} ・BO{m.format}
-                    </span>
+                    <span className="muted" style={{ fontSize: 11 }}>デュエル{ms.length}回 ・最後 {ms[ms.length - 1].date}</span>
                   </span>
                   <span className="row" style={{ gap: 4 }}>
-                    {m.status === "live" && <span className="cur">試合中</span>}
-                    <b>{s.wins}-{s.losses}</b>
+                    {ms.some((m) => m.status === "live") && <span className="cur">試合中</span>}
+                    <b style={{ whiteSpace: "nowrap" }}>{w}勝{l}敗</b>
                   </span>
-                </li>
-              );
-            })}
-          </ul>
+                </div>
+                {isOpen && (
+                  <ul className="plist" style={{ marginTop: 4, paddingLeft: 12 }}>
+                    {ms.map((m, i) => {
+                      const s = matchScore(m);
+                      return (
+                        <li key={m.id} className={current?.id === m.id ? "active" : ""} onClick={() => setSel(m.id)}>
+                          <span>
+                            デュエル{i + 1}
+                            <br />
+                            <span className="muted" style={{ fontSize: 11 }}>
+                              {timeLabel(m)} ・{KIND_LABEL[m.kind]}{m.event ? ` ・${m.event}` : ""} ・BO{m.format}
+                            </span>
+                          </span>
+                          <span className="row" style={{ gap: 4 }}>
+                            {m.status === "live" && <span className="cur">試合中</span>}
+                            <b>{s.wins}-{s.losses}</b>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
         </div>
       </aside>
       <main className="stack">{current ? <MatchDetail key={current.id} db={db} m={current} refresh={refresh} /> : <p className="muted">左の「新しいマッチ」から始めてください。</p>}</main>
