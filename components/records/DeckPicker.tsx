@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { CardImg } from "@/components/CardImg";
-import { allCards, baseKey, cardMatches, cardByKey, compareRarity, sortByRarity, variantOf, withVariant } from "@/lib/cards";
+import { allCards, baseKey, cardMatches, cardByKey, compareRarity, sortByRarity, variantOf, withVariant, sortDeck } from "@/lib/cards";
 import type { Variant } from "@/lib/types";
 
 /** デッキ8枚の入力。rank の順にカードを並べ、used のカードは暗くする（同じマッチで使用済み） */
@@ -17,10 +17,10 @@ export function DeckPicker({ value, onChange, rank = [], used = new Set<string>(
   const inDeck = new Set(value.map(baseKey));
   const toggle = (k: string) => {
     const b = baseKey(k);
-    onChange(inDeck.has(b) ? value.filter((x) => baseKey(x) !== b) : value.length < 8 ? sortByRarity([...value, b]) : value);
+    onChange(inDeck.has(b) ? value.filter((x) => baseKey(x) !== b) : value.length < 8 ? sortDeck([...value, b]) : value);
     setQ("");
   };
-  const setVariant = (i: number, v: Variant) => onChange(value.map((x, j) => (j === i ? withVariant(x, variantOf(x) === v ? "normal" : v) : x)));
+  const setVariant = (i: number, v: Variant) => onChange(sortDeck(value.map((x, j) => (j === i ? withVariant(x, variantOf(x) === v ? "normal" : v) : x))));
 
   return (
     <div className="picker">
