@@ -109,3 +109,7 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; }
 .advice-notes .good { color: var(--muted); }
 .advice-notes .warn { color: #f0a050; }
 .advice-core { display: flex; flex-direction: column; align-items: center; font-size: 10px; }
+.card-variant { position: absolute; top: 0; left: 0; font-size: 9px; padding: 0 3px; border-radius: 3px; color: #fff; }
+.v-evo .card-variant { background: #9b4dff; }
+.v-hero .card-variant { background: #e0a100; color: #221; }
+.picker .variants button.nodata:not(.evo):not(.hero), .m .variants button.nodata:not(.evo):not(.hero) { opacity: .4; }
