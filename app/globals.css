@@ -113,3 +113,5 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; }
 .v-evo .card-variant { background: #9b4dff; }
 .v-hero .card-variant { background: #e0a100; color: #221; }
 .picker .variants button.nodata:not(.evo):not(.hero), .m .variants button.nodata:not(.evo):not(.hero) { opacity: .4; }
+.v-evo.plain-variant img { box-shadow: 0 0 0 2px #9b4dff; border-radius: 4px; }
+.v-hero.plain-variant img { box-shadow: 0 0 0 2px #e0a100; border-radius: 4px; }
