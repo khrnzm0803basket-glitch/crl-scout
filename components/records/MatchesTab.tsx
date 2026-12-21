@@ -165,11 +165,9 @@ function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; ref
   const canAdd = nextN <= m.format && m.status === "live";
   const editing = editN ?? (canAdd ? nextN : null);
 
-  // 同じ2人の他のマッチ（新しい順）。リマッチなどで試合を移すとき用
-  const moveTargets = db.matches
-    .filter((x) => x.id !== m.id && x.ourTag === m.ourTag && x.oppTag === m.oppTag)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 15);
+  // 同じ2人のマッチを、マッチ一覧と同じく古い順に「デュエル1, 2…」と番号を振る。リマッチなどで試合を移すとき用
+  const pair = db.matches.filter((x) => x.ourTag === m.ourTag && x.oppTag === m.oppTag).sort((a, b) => whenOf(a).localeCompare(whenOf(b)));
+  const moveTargets = pair.map((x, i) => ({ ...x, no: i + 1 })).filter((x) => x.id !== m.id);
   const run = async (body: Record<string, unknown>) => {
     setMsg(null);
     try {
@@ -247,7 +245,7 @@ function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; ref
                   <option value="">別のマッチへ移す</option>
                   {moveTargets.map((t) => (
                     <option key={t.id} value={t.id} disabled={t.games.length >= t.format}>
-                      {t.date}{t.games[0]?.battleTime ? ` ${new Date(t.games[0].battleTime).toLocaleTimeString("ja-JP", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit" })}` : ""} {matchScore(t).wins}-{matchScore(t).losses}（{t.games.length}試合）
+                      デュエル{t.no}（{timeLabel(t)} {matchScore(t).wins}-{matchScore(t).losses}{t.games.length >= t.format ? " 満杯" : ""}）
                     </option>
                   ))}
                 </select>
