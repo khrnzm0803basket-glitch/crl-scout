@@ -2,7 +2,7 @@
 import { baseKey } from "./cards";
 
 // 選手データ（lib/records.ts の RecordMatch）のうち、ドラフト補助が使う部分
-export type DraftGame = { ourDeck: string[]; oppDeck: string[]; result: "win" | "loss" | null; battleTime?: string };
+export type DraftGame = { ourDeck: string[]; oppDeck: string[]; result: "win" | "loss" | null; battleTime?: string; hardCards?: string[] };
 /** 公式APIのバトルログから取った1戦分（その選手から見た勝敗） */
 export type ApiDeckRow = { battleTime: string; type: string; mode: string; deck: string[]; win: boolean | null };
 export type DraftMatch = {
