@@ -139,6 +139,65 @@ export async function POST(req: Request) {
         });
         return NextResponse.json(db);
       }
+      case "markBattle": {
+        // 練習の取り込みで、試合を外す / ここからデュエルを区切る
+        const tag = normalizeTag(String(body.tag ?? ""));
+        const t = String(body.battleTime ?? "");
+        const db = await updateRecords((db) => {
+          const p = db.players.find((x) => x.tag === tag);
+          if (!p) throw new Error("選手が見つかりません");
+          const toggle = (xs: string[] | undefined, on: unknown) => {
+            const set = new Set(xs ?? []);
+            if (on) set.add(t);
+            else set.delete(t);
+            return [...set];
+          };
+          if (typeof body.excluded === "boolean") p.excludedBattles = toggle(p.excludedBattles, body.excluded);
+          if (typeof body.duelStart === "boolean") p.duelStarts = toggle(p.duelStarts, body.duelStart);
+          return db;
+        });
+        return NextResponse.json(db);
+      }
+      case "moveGame": {
+        // 同じマッチの中で1つ前 / 後ろと入れ替える
+        const db = await updateRecords((db) => {
+          const m = findMatch(db, body.matchId);
+          const games = [...m.games].sort((a, b) => a.n - b.n);
+          const i = games.findIndex((g) => g.n === body.n);
+          const j = i + (body.dir === -1 ? -1 : 1);
+          if (i < 0 || j < 0 || j >= games.length) throw new Error("これ以上動かせません");
+          [games[i], games[j]] = [games[j], games[i]];
+          m.games = games.map((g, k) => ({ ...g, n: k + 1 }));
+          touch(m);
+          return db;
+        });
+        return NextResponse.json(db);
+      }
+      case "moveGameTo": {
+        // 別のマッチへ移す（移した先では時刻順、なければ最後に入れる）。元のマッチが空になったら消す
+        const db = await updateRecords((db) => {
+          const from = findMatch(db, body.matchId);
+          const to = findMatch(db, body.toMatchId);
+          if (from.id === to.id) throw new Error("同じマッチです");
+          const g = from.games.find((x) => x.n === body.n);
+          if (!g) throw new Error("試合が見つかりません");
+          if (to.games.length >= to.format) throw new Error(`移す先はもうBO${to.format}の試合数に達しています`);
+          from.games = from.games.filter((x) => x !== g).sort((a, b) => a.n - b.n).map((x, k) => ({ ...x, n: k + 1 }));
+          const list = [...to.games].sort((a, b) => a.n - b.n);
+          let at = list.length;
+          if (g.battleTime) {
+            const k = list.findIndex((x) => x.battleTime && x.battleTime > g.battleTime!);
+            if (k >= 0) at = k;
+          }
+          list.splice(at, 0, g);
+          to.games = list.map((x, k) => ({ ...x, n: k + 1 }));
+          touch(to);
+          touch(from);
+          if (from.games.length === 0) db.matches = db.matches.filter((x) => x.id !== from.id);
+          return db;
+        });
+        return NextResponse.json(db);
+      }
       case "deleteGame": {
         const db = await updateRecords((db) => {
           const m = findMatch(db, body.matchId);
