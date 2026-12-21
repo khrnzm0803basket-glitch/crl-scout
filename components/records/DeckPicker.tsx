@@ -37,8 +37,8 @@ export function DeckPicker({ value, onChange, rank = [], used = new Set<string>(
             const known = Boolean(c?.icon);
             return (
               <span key={i} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                {(!known || c?.evoIcon) && <button type="button" className={v === "evo" ? "evo" : ""} onClick={() => setVariant(i, "evo")}>進化</button>}
-                {(!known || c?.heroIcon) && <button type="button" className={v === "hero" ? "hero" : ""} onClick={() => setVariant(i, "hero")}>ヒーロー</button>}
+                {<button type="button" className={`${v === "evo" ? "evo" : ""} ${known && !c?.evoIcon ? "nodata" : ""}`} onClick={() => setVariant(i, "evo")}>進化</button>}
+                {<button type="button" className={`${v === "hero" ? "hero" : ""} ${known && !c?.heroIcon ? "nodata" : ""}`} onClick={() => setVariant(i, "hero")}>ヒーロー</button>}
               </span>
             );
           })}

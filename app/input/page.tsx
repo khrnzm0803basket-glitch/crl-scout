@@ -118,15 +118,15 @@ export default function MobileInput() {
               if (!k) return <span key={i} />;
               const c = cardByKey(k);
               const v = variantOf(k);
-              // 公式データで進化・ヒーローがあるカードだけボタンを出す（データがないときは両方出す）
+              // 新しく進化・ヒーローが来たカードは公式データに画像がまだないことがあるので、ボタンは常に出す（画像がないほうは薄く表示）
               const known = Boolean(c?.icon);
               return (
                 <span key={i} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                  {(!known || c?.evoIcon) && (
-                    <button type="button" className={v === "evo" ? "evo" : ""} onClick={() => setVariant(i, "evo")}>進化</button>
+                  {(
+                    <button type="button" className={`${v === "evo" ? "evo" : ""} ${known && !c?.evoIcon ? "nodata" : ""}`} onClick={() => setVariant(i, "evo")}>進化</button>
                   )}
-                  {(!known || c?.heroIcon) && (
-                    <button type="button" className={v === "hero" ? "hero" : ""} onClick={() => setVariant(i, "hero")}>ヒーロー</button>
+                  {(
+                    <button type="button" className={`${v === "hero" ? "hero" : ""} ${known && !c?.heroIcon ? "nodata" : ""}`} onClick={() => setVariant(i, "hero")}>ヒーロー</button>
                   )}
                 </span>
               );

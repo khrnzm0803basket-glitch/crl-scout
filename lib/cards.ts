@@ -104,6 +104,13 @@ export function cardIcon(key: string): string {
   if (v === "evo" && c?.evoIcon) return c.evoIcon;
   return c?.icon ?? `https://cdn.royaleapi.com/static/img/cards-150/${baseKey(key)}${v === "evo" ? "-ev1" : v === "hero" ? "-hero" : ""}.png`;
 }
+/** 進化・ヒーローなのに専用の画像がない（通常の画像で代用している）か */
+export function variantImageMissing(key: string): boolean {
+  const c = byKey.get(baseKey(key));
+  const v = variantOf(key);
+  if (!c?.icon || v === "normal") return false;
+  return v === "evo" ? !c.evoIcon : !c.heroIcon;
+}
 export function avgElixir(keys: string[]): number | null {
   const xs = keys.map((k) => byKey.get(baseKey(k))?.elixir).filter((x): x is number => typeof x === "number" && x > 0);
   if (xs.length === 0) return null;
