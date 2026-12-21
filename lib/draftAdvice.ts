@@ -1,7 +1,7 @@
 // ドラフト補助の「次の試合のおすすめ」。マッチ内の残りカードと、記録・API・プロ選手のデッキ、相手の傾向から出す。
 // デッキは通常・進化・ヒーローを同じカードとして扱う（大会ルール: 一度使ったカードは同じマッチで再使用不可）。
 import { allCards, baseKey, cardByKey, cardName } from "./cards";
-import { SPELL_WEAK, weakTo } from "./cardKnowledge";
+import { SPELL_WEAK, countersFor, weakTo } from "./cardKnowledge";
 import { conflicts, findCombos, type DeckGroup, type DraftMatch, type PoolDeck, type Usage } from "./draft";
 
 export type CardKind = "troop" | "spell" | "building";
@@ -193,7 +193,7 @@ export function recommendDecks(inp: Input, limit = 5): DeckRec[] {
   const oppWin = new Map(opp.winCons.map((w) => [w.key, w.rate]));
   const oppLeft = (k: string) => !inp.oppUsed.has(k);
   const oppKnown = new Set(inp.oppUsage.cards.map((c) => c.key)); // 相手が使ったことのあるカード
-  const oppSpellRate = new Map(inp.oppUsage.cards.map((c) => [c.key, c.rate]));
+  const oppCardRate = new Map(inp.oppUsage.cards.map((c) => [c.key, c.rate]));
 
   const recs: DeckRec[] = [];
   for (const [id, c] of cands) {
@@ -241,9 +241,18 @@ export function recommendDecks(inp: Input, limit = 5): DeckRec[] {
       if (!oppLeft(spell) || (oppKnown.size > 0 && !oppKnown.has(spell))) continue;
       const weak = weakTo(spell, c.deck);
       if (weak.length === 0) continue;
-      const rate = oppSpellRate.get(spell) ?? 0.3;
+      const rate = oppCardRate.get(spell) ?? 0.3;
       score -= 0.6 * rate * weak.length;
       warnings.push(`相手がまだ${cardName(spell)}を使える（採用率${pctText(rate)}）：${weak.map(cardName).join("、")}が弱い`);
+    }
+
+    // 主軸へのメタカード：相手がまだ使える（使ったことがあるもの。記録がなければ全部）なら注意
+    for (const { winCon, counters } of countersFor(c.deck)) {
+      const live = counters.filter((k) => oppLeft(k) && (oppKnown.size === 0 || oppKnown.has(k)));
+      if (live.length === 0) continue;
+      const rate = Math.max(...live.map((k) => oppCardRate.get(k) ?? 0.3));
+      score -= 0.8 * rate;
+      warnings.push(`相手がまだ${live.map(cardName).join("・")}を使える：${cardName(winCon)}に強い`);
     }
 
     c.swaps.forEach((s) => warnings.push(`使用済みの${cardName(s.out)}を${cardName(s.in)}に入れ替え`));

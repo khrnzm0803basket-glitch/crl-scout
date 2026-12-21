@@ -31,3 +31,25 @@ export function weakTo(spell: string, deck: string[]): string[] {
     }),
   );
 }
+
+/**
+ * 主軸 → その主軸に強いメタカード（Nozo に教えてもらった内容）。
+ * 新しく足すときは「主軸のkey: [メタカードのkey, ...]」を1行追加する。
+ */
+export const WIN_CON_COUNTERS: Record<string, string[]> = {
+  // 2026-12-21 Nozo: ジャイ、エレジャイ、ゴブジャイ、ゴレにはペッカやインフェルノタワー、インドラが強い
+  giant: ["pekka", "inferno-tower", "inferno-dragon"],
+  "electro-giant": ["pekka", "inferno-tower", "inferno-dragon"],
+  "goblin-giant": ["pekka", "inferno-tower", "inferno-dragon"],
+  golem: ["pekka", "inferno-tower", "inferno-dragon"],
+};
+
+/** デッキの主軸ごとに、その主軸に強いメタカード */
+export function countersFor(deck: string[]): { winCon: string; counters: string[] }[] {
+  const out: { winCon: string; counters: string[] }[] = [];
+  for (const k of new Set(deck.map(baseKey))) {
+    const c = WIN_CON_COUNTERS[k];
+    if (c?.length) out.push({ winCon: k, counters: c });
+  }
+  return out;
+}
