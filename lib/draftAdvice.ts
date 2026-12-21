@@ -92,7 +92,9 @@ export function coreCards(
   const winCons = list.filter((c) => isWinCondition(c.key));
   for (const c of winCons) {
     const m = countersFor([c.key])[0];
-    c.open = Boolean(m && m.key.some((k) => oppUsed.has(k)));
+    // 特に強いメタを使い切った、または（特に強いメタの指定がなければ）メタの半分以上を使い切った
+    const gone = m ? m.counters.filter((k) => oppUsed.has(k)).length : 0;
+    c.open = Boolean(m && (m.key.some((k) => oppUsed.has(k)) || (m.key.length === 0 && gone * 2 >= m.counters.length)));
   }
   winCons.sort((a, b) => Number(b.open) - Number(a.open));
   return {
@@ -250,7 +252,16 @@ export function recommendDecks(inp: Input, limit = 5): DeckRec[] {
     }
     // 呪文に弱いユニット：相手がまだ使える呪文（使ったことがあるもの。記録がなければ全部）に弱いカードが入っていれば注意
     for (const spell of Object.keys(SPELL_WEAK)) {
-      if (!oppLeft(spell) || (oppKnown.size > 0 && !oppKnown.has(spell))) continue;
+      // 逆向き：相手がこのマッチでその呪文を使い切っていれば、弱いユニットが活きるので加点
+      if (!oppLeft(spell)) {
+        const weak = weakTo(spell, c.deck);
+        if (weak.length > 0) {
+          score += 0.3 * weak.length;
+          reasons.push(`相手はもう${cardName(spell)}を使えない：${weak.map(cardName).join("、")}が活きる`);
+        }
+        continue;
+      }
+      if (oppKnown.size > 0 && !oppKnown.has(spell)) continue;
       const weak = weakTo(spell, c.deck);
       if (weak.length === 0) continue;
       const rate = oppCardRate.get(spell) ?? 0.3;
