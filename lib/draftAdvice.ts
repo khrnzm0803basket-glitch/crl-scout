@@ -18,12 +18,15 @@ export function cardKind(key: string): CardKind {
   return "troop";
 }
 
-// タワーに向かう主軸（ウィンコン）。新カードは公式APIの名前から作ったkeyで入る
+// 主軸（ウィンコン）= 建物・タワーに直接向かっていくカード（Nozo の定義 2026-12-21）
+// ジャイアント系・ゴーレム系・ラヴァ・迫撃砲・クロスボウ・ゴブリンバレル・スケルトンバレル・ウォールブレイカー・ロイヤルホグ
+// ＋定義に合う建物狙いのユニット（ホグライダー・エアバルーン・バトルラム・ラムライダー・ゴブリンドリル）
+// 新カードは公式APIの名前から作ったkeyで入る
 const WIN_CONDITIONS = new Set([
-  "giant", "golem", "balloon", "royal-giant", "hog-rider", "three-musketeers", "lava-hound", "miner", "ram-rider",
-  "battle-ram", "giant-skeleton", "skeleton-barrel", "wall-breakers", "royal-hogs", "goblin-giant", "elixir-golem",
-  "electro-giant", "x-bow", "mortar", "goblin-drill", "goblin-barrel", "graveyard", "pekka", "royal-recruits",
-  "goblin-machine", "rune-giant", "goblinstein", "suspicious-bush", "boss-bandit",
+  "giant", "royal-giant", "goblin-giant", "electro-giant", "rune-giant",
+  "golem", "elixir-golem",
+  "lava-hound", "mortar", "x-bow", "goblin-barrel", "skeleton-barrel", "wall-breakers", "royal-hogs",
+  "hog-rider", "balloon", "battle-ram", "ram-rider", "goblin-drill",
 ]);
 export function isWinCondition(key: string): boolean {
   return WIN_CONDITIONS.has(baseKey(key));
