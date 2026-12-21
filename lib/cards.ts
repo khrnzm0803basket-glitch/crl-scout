@@ -104,12 +104,20 @@ export function cardIcon(key: string): string {
   if (v === "evo" && c?.evoIcon) return c.evoIcon;
   return c?.icon ?? `https://cdn.royaleapi.com/static/img/cards-150/${baseKey(key)}${v === "evo" ? "-ev1" : v === "hero" ? "-hero" : ""}.png`;
 }
-/** 進化・ヒーローなのに専用の画像がない（通常の画像で代用している）か */
-export function variantImageMissing(key: string): boolean {
+/**
+ * 画像の候補を順に返す。公式APIに進化・ヒーローの画像がまだないカード（追加直後の進化など）は
+ * RoyaleAPIの画像を試し、それも無ければ通常の画像にする
+ */
+export function cardIconCandidates(key: string): string[] {
   const c = byKey.get(baseKey(key));
   const v = variantOf(key);
-  if (!c?.icon || v === "normal") return false;
-  return v === "evo" ? !c.evoIcon : !c.heroIcon;
+  const b = baseKey(key);
+  const ra = (suffix: string) => `https://cdn.royaleapi.com/static/img/cards-150/${b}${suffix}.png`;
+  const out: string[] = [];
+  if (v === "evo") out.push(c?.evoIcon ?? "", ra("-ev1"));
+  if (v === "hero") out.push(c?.heroIcon ?? "", ra("-hero"));
+  out.push(c?.icon ?? "", ra(""));
+  return [...new Set(out.filter(Boolean))];
 }
 export function avgElixir(keys: string[]): number | null {
   const xs = keys.map((k) => byKey.get(baseKey(k))?.elixir).filter((x): x is number => typeof x === "number" && x > 0);
