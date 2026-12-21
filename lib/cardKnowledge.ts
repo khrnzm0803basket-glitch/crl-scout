@@ -12,6 +12,9 @@ export const SPELL_WEAK: Record<string, string[]> = {
   // 2026-12-21 Nozo: 矢の雨・ヴァインに弱い = 吹き矢、プリンセス、ロケ砲、ガゴ、ガゴ群れ、ボンバー、アーチャー
   arrows: ["dart-goblin", "princess", "firecracker", "minions", "minion-horde", "bomber", "archers"],
   vines: ["dart-goblin", "princess", "firecracker", "minions", "minion-horde", "bomber", "archers"],
+  // 2026-12-21 Nozo: ザップ・レイジに弱い = スケ部、コウモリ、ギャング、槍ゴブ
+  zap: ["skeleton-army", "bats", "goblin-gang", "spear-goblins"],
+  rage: ["skeleton-army", "bats", "goblin-gang", "spear-goblins"],
   // ポイズンは弱いカードを決めにくいので入れない（Nozo）
 };
 
