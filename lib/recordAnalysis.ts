@@ -41,7 +41,21 @@ export type PGame = {
 export function gamesOf(db: RecordsDB, tag: string, kinds: MatchKind[]): PGame[] {
   const out: PGame[] = [];
   const ms = db.matches.filter((m) => kinds.includes(m.kind) && (m.ourTag === tag || m.oppTag === tag));
-  for (const m of ms) out.push(...flatten(m, m.ourTag === tag));
+  for (const m of ms) for (const d of splitDuels(m)) out.push(...flatten(d, m.ourTag === tag));
+  return out;
+}
+
+/**
+ * 練習（クラン内フレバト）は3試合で1デュエル（BO3）として数える。
+ * 以前の取り込みで1マッチに4試合以上入っている記録も、古い順に3試合ずつ区切って別デュエル扱いにする。
+ */
+function splitDuels(m: RecordMatch): RecordMatch[] {
+  if (m.kind !== "practice" || m.games.length <= 3) return [m];
+  const games = [...m.games].sort((a, b) => a.n - b.n);
+  const out: RecordMatch[] = [];
+  for (let i = 0; i < games.length; i += 3) {
+    out.push({ ...m, id: `${m.id}#${i / 3 + 1}`, format: 3, games: games.slice(i, i + 3).map((g, j) => ({ ...g, n: j + 1 })) });
+  }
   return out;
 }
 
