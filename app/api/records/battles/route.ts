@@ -5,6 +5,7 @@ import { normalizeTag } from "@/lib/store";
 import { getBattlelog, loadCards, parseBattleTime } from "@/lib/crApi";
 import { keyFromApiCard } from "@/lib/cards";
 import { splitDuels } from "@/lib/duels";
+import { battleIndex } from "@/lib/dupes";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,9 @@ export async function GET(req: Request) {
   const player = db.players.find((p) => p.tag === tag);
   const excluded = new Set(player?.excludedBattles ?? []);
   const starts = new Set(player?.duelStarts ?? []);
-  const used = new Set(db.matches.filter((m) => m.ourTag === tag || m.oppTag === tag).flatMap((m) => m.games.map((g) => g.battleTime).filter(Boolean)));
+  // 相手側の選手で取り込んだ試合も、2人の組と時刻で照合して取り込み済みとみなす
+  const used = battleIndex();
+  for (const m of db.matches) if (m.ourTag === tag || m.oppTag === tag) for (const g of m.games) if (g.battleTime) used.add(m.ourTag, m.oppTag, g.battleTime);
 
   const battles: ImportBattle[] = log
     .filter((b) => b.team?.length === 1 && b.opponent?.length === 1 && (types.length === 0 || types.includes(b.type)))
@@ -60,7 +63,7 @@ export async function GET(req: Request) {
         oppDeck: op.cards.map(keyFromApiCard),
         ourCrowns: me.crowns,
         oppCrowns: op.crowns,
-        imported: used.has(t),
+        imported: used.has(tag, normalizeTag(op.tag), t),
         excluded: excluded.has(t),
         duelStart: starts.has(t),
       };

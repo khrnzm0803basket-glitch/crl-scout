@@ -1,5 +1,6 @@
 // 記録データからの集計（担当選手の振り返りとプロ選手の傾向）。画面側で計算する。
 import { baseKey, cardName } from "./cards";
+import { battleIndex } from "./dupes";
 import type { MatchKind, RecordMatch, RecordsDB } from "./records";
 
 // デッキの型は勝ち筋カードで決める。上にあるほど優先（推測の並び。運用で直す）
@@ -45,10 +46,10 @@ export function gamesOf(db: RecordsDB, tag: string, kinds: MatchKind[]): PGame[]
     .filter((m) => kinds.includes(m.kind) && (m.ourTag === tag || m.oppTag === tag))
     .sort((a, b) => Number(b.ourTag === tag) - Number(a.ourTag === tag));
   // 両方の選手で取り込むと同じ試合が2つのマッチに入るので、APIの対戦時刻が同じ試合は1回だけ数える
-  const seen = new Set<string>();
+  const seen = battleIndex();
   for (const m of ms) {
-    const games = m.games.filter((g) => !g.battleTime || !seen.has(g.battleTime));
-    for (const g of games) if (g.battleTime) seen.add(g.battleTime);
+    const games = m.games.filter((g) => !g.battleTime || !seen.has(m.ourTag, m.oppTag, g.battleTime));
+    for (const g of games) if (g.battleTime) seen.add(m.ourTag, m.oppTag, g.battleTime);
     if (games.length === 0) continue;
     const mm = games.length === m.games.length ? m : { ...m, games: games.map((g, i) => ({ ...g, n: i + 1 })) };
     for (const d of splitDuels(mm)) out.push(...flatten(d, m.ourTag === tag));
