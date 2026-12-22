@@ -82,10 +82,16 @@ export default function MobileInput() {
           {match.games.map((g, i) => (
             <div key={g.id} className="row" style={{ justifyContent: "space-between" }}>
               <span>
-                第{i + 1}試合 <span className={g.result === "win" ? "res-win" : g.result === "loss" ? "res-loss" : "muted"}>{g.result === "win" ? "勝ち" : g.result === "loss" ? "負け" : "結果なし"}</span>
+                第{i + 1}試合 <span className={g.result === "win" ? "res-win" : g.result === "loss" ? "res-loss" : "muted"}>{g.result === "win" ? "勝ち" : g.result === "loss" ? "負け" : "勝敗待ち"}</span>
                 <span className="muted">（{g.deck.length}枚）</span>
               </span>
               <span className="row" style={{ gap: 4 }}>
+                {!g.result && editing !== g.id && (
+                  <>
+                    <button className="btn win small" onClick={() => post("/api/match", { action: "updateGame", id: g.id, result: "win" }).then(refresh)}>勝ち</button>
+                    <button className="btn loss small" onClick={() => post("/api/match", { action: "updateGame", id: g.id, result: "loss" }).then(refresh)}>負け</button>
+                  </>
+                )}
                 <button className="btn ghost small" onClick={() => { setEditing(g.id); setDeck(g.deck); setResult(g.result); }}>直す</button>
                 <button className="btn ghost small" onClick={() => confirm(`第${i + 1}試合を削除しますか？`) && post("/api/match", { action: "deleteGame", id: g.id }).then(refresh)}>削除</button>
               </span>
@@ -147,7 +153,7 @@ export default function MobileInput() {
       <button className="btn big" disabled={saving || deck.length === 0} onClick={save}>
         {saving ? "保存中…" : editing ? "修正を保存" : "保存してPCに送る"}
       </button>
-      <p className="muted" style={{ margin: 0 }}>デッキだけ先に保存して、結果は後から「直す」で入れても大丈夫です。</p>
+      <p className="muted" style={{ margin: 0 }}>デッキだけ先に保存して、勝敗は後から上の「勝ち」「負け」で入れられます。</p>
       {msg && <p className="muted">{msg}</p>}
     </div>
   );

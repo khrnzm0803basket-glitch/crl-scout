@@ -33,11 +33,14 @@ export function isWinCondition(key: string): boolean {
   return WIN_CONDITIONS.has(baseKey(key));
 }
 
-/** 進行中の試合（両者のデッキは入っているが勝敗がまだ）を除いた、この後に組む必要があるデッキ数 */
-export function gamesAfterCurrent(m: DraftMatch, left: number): { current: boolean; after: number; nextNo: number } {
+/**
+ * 入力済みの試合の後に組むデッキ数。勝敗待ちの試合があっても、2-0 などで先に決着していても、
+ * 最後の試合（BO3なら第3試合）まであるものとして数える（Nozo 2026-12-22）。
+ */
+export function gamesAfterCurrent(m: DraftMatch): { current: boolean; after: number; nextNo: number } {
   const last = m.games[m.games.length - 1];
   const current = Boolean(last && last.result === null && ((last.ourDeck?.length ?? 0) > 0 || (last.oppDeck?.length ?? 0) > 0));
-  return { current, after: Math.max(0, left - (current ? 1 : 0)), nextNo: m.games.length + 1 };
+  return { current, after: Math.max(0, m.format - m.games.length), nextNo: m.games.length + 1 };
 }
 
 // ---- 相手の読み ----
@@ -65,9 +68,9 @@ export function readOpponent(usage: Usage, used: Set<string>): OppRead {
 
 // ---- 主軸カード・呪文 ----
 
-export type CoreCard = { key: string; count: number; rate: number | null; winRate: number | null; pros: number; open?: boolean };
+export type CoreCard = { key: string; count: number; decided: number; rate: number | null; winRate: number | null; pros: number; open?: boolean };
 
-const weight = (c: CoreCard) => (c.count ? c.count * ((c.count * (c.winRate ?? 0) + 1) / (c.count + 2)) : 0);
+const weight = (c: CoreCard) => (c.count ? c.count * ((c.decided * (c.winRate ?? 0) + 1) / (c.decided + 2)) : 0);
 
 /** まだ使える主軸カードと呪文を、自分の採用回数（なければプロ選手の使用数）の多い順に */
 export function coreCards(
@@ -84,7 +87,7 @@ export function coreCards(
     .filter((k) => !used.has(k))
     .map((k) => {
       const c = mine.get(k);
-      return { key: k, count: c?.count ?? 0, rate: c ? c.rate : null, winRate: c ? c.winRate : null, pros: proCount.get(k) ?? 0 };
+      return { key: k, count: c?.count ?? 0, decided: c?.decided ?? 0, rate: c ? c.rate : null, winRate: c ? c.winRate : null, pros: proCount.get(k) ?? 0 };
     })
     // 使った回数が多く、勝てているものを上に（勝率は少ない回数でぶれないよう補正）
     .sort((a, b) => weight(b) - weight(a) || b.pros - a.pros);
@@ -216,15 +219,16 @@ export function recommendDecks(inp: Input, limit = 5): DeckRec[] {
     const pro = proById.get(id) ?? proById.get(c.base.id);
     const selfCount = self?.count ?? 0;
     const selfWins = self?.wins ?? 0;
+    const selfDecided = self?.decided ?? 0;
     const familiarity = keys.reduce((a, k) => a + (cardRate.get(k) ?? 0), 0) / keys.length;
     const reasons: string[] = [];
     const warnings: string[] = [];
     let score = 2 * familiarity + Math.log1p(selfCount) + 0.5 * Math.log1p(pro?.players.length ?? 0) - 0.4 * c.swaps.length;
 
     if (selfCount > 0) {
-      const wr = (selfWins + 1) / (selfCount + 2);
+      const wr = (selfWins + 1) / (selfDecided + 2);
       score += (wr - 0.5) * 2;
-      reasons.push(`このデッキを${selfCount}回使用・${selfWins}勝`);
+      reasons.push(`このデッキを${selfCount}回使用${selfDecided > 0 ? `・${selfWins}勝${selfDecided - selfWins}敗` : ""}`);
     } else if (familiarity >= 0.25) reasons.push(`使い慣れたカードが多い（平均採用率 ${pctText(familiarity)}）`);
     if (pro && pro.players.length > 0) reasons.push(`プロ選手 ${pro.players.map(inp.name).join("・")} が使用`);
 

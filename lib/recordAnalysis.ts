@@ -228,7 +228,7 @@ export function report(games: PGame[]): PlayerReport {
     byGameNo,
     afterWin: tally(played.filter((g) => g.prevResult === "win"), (g) => [g.myArch]),
     afterLoss: tally(played.filter((g) => g.prevResult === "loss"), (g) => [g.myArch]),
-    decider: tally(played.filter((g) => g.n === g.format && g.scoreBefore[0] === g.scoreBefore[1]), (g) => [g.myArch]),
+    decider: tally(played.filter((g) => g.n === g.format && g.scoreBefore[0] === g.scoreBefore[1] && g.scoreBefore[0] * 2 === g.format - 1), (g) => [g.myArch]),
     winConByGame,
     recent: [...games].sort((a, b) => b.date.localeCompare(a.date) || b.n - a.n).slice(0, 30),
   };

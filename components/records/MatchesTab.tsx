@@ -5,6 +5,7 @@ import { baseKey, cardName } from "@/lib/cards";
 import { matchScore, type MatchKind, type RecordGame, type RecordMatch } from "@/lib/records";
 import { act, playerLabel, KIND_LABEL, type RecordsState } from "./useRecords";
 import { DeckPicker, CardChooser } from "./DeckPicker";
+import { ResultButtons } from "./ResultButtons";
 
 /** 並べ替え用の時刻。APIの対戦時刻があればそれ、なければ日付と作成時刻 */
 const whenOf = (m: RecordMatch) => {
@@ -198,6 +199,7 @@ function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; ref
             {playerLabel(db, m.ourTag)} vs {playerLabel(db, m.oppTag)}　<span className={s.wins > s.losses ? "res-win" : s.wins < s.losses ? "res-loss" : ""}>{s.wins}-{s.losses}</span>
           </h2>
           <span className="row" style={{ gap: 6 }}>
+            <a className="btn ghost small" style={{ textDecoration: "none" }} href={`/draft?match=${m.id}`}>ドラフト補助を見る</a>
             <span className="muted">{m.date} ・{KIND_LABEL[m.kind]}{m.event ? ` ・${m.event}` : ""}{m.round ? ` ${m.round}` : ""} ・BO{m.format}</span>
             {m.status === "live" ? (
               <button className="btn ghost small" onClick={() => act({ action: "updateMatch", id: m.id, status: "done" }).then(refresh)}>マッチを終える</button>
@@ -209,11 +211,15 @@ function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; ref
         </div>
         {m.games.length === 0 && <p className="muted">まだ試合がありません。</p>}
         {m.games.map((g) => (
-          <div key={g.n} className="game" style={{ gridTemplateColumns: "70px 1fr auto" }}>
+          <div key={g.n} className="game" style={{ gridTemplateColumns: "96px 1fr auto" }}>
             <div>
               <b>第{g.n}試合</b>
               <br />
-              <span className={g.result === "win" ? "res-win" : g.result === "loss" ? "res-loss" : "muted"}>{g.result === "win" ? "勝ち" : g.result === "loss" ? "負け" : "結果なし"}</span>
+              {g.result ? (
+                <span className={g.result === "win" ? "res-win" : "res-loss"}>{g.result === "win" ? "勝ち" : "負け"}</span>
+              ) : (
+                <ResultButtons onPick={(result) => run({ action: "setGame", matchId: m.id, n: g.n, game: { result } })} />
+              )}
               {g.ourCrowns !== undefined && <span className="muted"> {g.ourCrowns}-{g.oppCrowns}</span>}
             </div>
             <div className="stack" style={{ gap: 4 }}>
@@ -262,8 +268,14 @@ function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; ref
           db={db}
           m={m}
           n={editing}
-          onDone={() => { setEditN(null); refresh(); }}
-          onCancel={editN !== null ? () => setEditN(null) : undefined}
+          onDone={(complete) => {
+            // デッキが途中までの一時保存なら、同じ試合の入力を続けられるようにする
+            setEditN(complete ? null : editing);
+            setMsg(complete ? null : `第${editing}試合を一時保存しました。残りのカードが分かったら続けて入れられます`);
+            refresh();
+          }}
+          onCancel={editN !== null ? () => { setEditN(null); setMsg(null); } : undefined}
+          cancelLabel={canAdd && nextN !== editing ? `第${nextN}試合の入力へ` : "やめる"}
         />
       )}
     </>
@@ -272,12 +284,15 @@ function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; ref
 
 const nameOf = (k: string) => cardName(k);
 
-function GameEditor({ db, m, n, onDone, onCancel }: { db: RecordsState; m: RecordMatch; n: number; onDone: () => void; onCancel?: () => void }) {
+function GameEditor({ db, m, n, onDone, onCancel, cancelLabel }: { db: RecordsState; m: RecordMatch; n: number; onDone: (complete: boolean) => void; onCancel?: () => void; cancelLabel: string }) {
   const prev: RecordGame | undefined = m.games.find((g) => g.n === n);
   const [side, setSide] = useState<"opp" | "our">("opp");
   const [oppDeck, setOppDeck] = useState<string[]>(prev?.oppDeck ?? []);
   const [ourDeck, setOurDeck] = useState<string[]>(prev?.ourDeck ?? []);
-  const [result, setResult] = useState<RecordGame["result"]>(prev?.result ?? null);
+  // この画面で勝敗を触るまでは、保存済みの勝敗（一覧やドラフト補助から入れたもの）をそのまま使う
+  const [picked, setResult] = useState<RecordGame["result"] | undefined>(undefined);
+  const result = picked === undefined ? prev?.result ?? null : picked;
+  const complete = oppDeck.length === 8 && ourDeck.length === 8;
   const [hard, setHard] = useState<string[]>(prev?.hardCards ?? []);
   const [key, setKey] = useState<string[]>(prev?.keyCards ?? []);
   const [memo, setMemo] = useState(prev?.memo ?? "");
@@ -289,12 +304,13 @@ function GameEditor({ db, m, n, onDone, onCancel }: { db: RecordsState; m: Recor
   const usedOpp = new Set(others.flatMap((g) => g.oppDeck.map(baseKey)));
   const usedOur = new Set(others.flatMap((g) => g.ourDeck.map(baseKey)));
 
-  const save = async () => {
+  const save = async (toDraft = false) => {
     setSaving(true);
     setErr(null);
     try {
-      await act({ action: "setGame", matchId: m.id, n, game: { oppDeck, ourDeck, result, hardCards: hard, keyCards: key, memo } });
-      onDone();
+      await act({ action: "setGame", matchId: m.id, n, game: { oppDeck, ourDeck, ...(picked !== undefined && { result: picked }), hardCards: hard, keyCards: key, memo } });
+      if (toDraft) window.location.href = `/draft?match=${m.id}`;
+      else onDone(complete || result !== null);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -306,7 +322,7 @@ function GameEditor({ db, m, n, onDone, onCancel }: { db: RecordsState; m: Recor
     <section className="panel m-like stack" style={{ gap: 10 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h2 style={{ margin: 0 }}>第{n}試合{prev ? "を直す" : "を入力"}</h2>
-        {onCancel && <button className="btn ghost small" onClick={onCancel}>やめる</button>}
+        {onCancel && <button className="btn ghost small" onClick={onCancel}>{cancelLabel}</button>}
       </div>
       <div className="chips">
         <button className={`chip ${side === "opp" ? "on" : ""}`} onClick={() => setSide("opp")}>相手のデッキ {oppDeck.length}/8</button>
@@ -329,8 +345,11 @@ function GameEditor({ db, m, n, onDone, onCancel }: { db: RecordsState; m: Recor
         <h3>メモ</h3>
         <input style={{ width: "100%" }} placeholder="一言（任意）" value={memo} onChange={(e) => setMemo(e.target.value)} />
       </div>
-      <button className="btn big" disabled={saving || (oppDeck.length === 0 && ourDeck.length === 0)} onClick={save}>{saving ? "保存中…" : "保存"}</button>
-      <p className="muted" style={{ margin: 0 }}>相手のデッキだけ先に保存して、結果や自分のデッキは後から「直す」か「APIで補完」で入れても大丈夫です。</p>
+      <div className="row">
+        <button className="btn big" disabled={saving || (oppDeck.length === 0 && ourDeck.length === 0)} onClick={() => save()}>{saving ? "保存中…" : result ? "保存" : "一時保存（勝敗はあとで）"}</button>
+        <button className="btn ghost big" disabled={saving || (oppDeck.length === 0 && ourDeck.length === 0)} onClick={() => save(true)}>保存してドラフト補助へ</button>
+      </div>
+      <p className="muted" style={{ margin: 0 }}>デッキは分かったところまでで一時保存できます。勝敗は、上の試合一覧かドラフト補助の「勝ち」「負け」を押すだけで後から入ります。</p>
       {err && <span className="err">{err}</span>}
     </section>
   );
