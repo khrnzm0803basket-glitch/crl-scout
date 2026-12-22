@@ -96,7 +96,7 @@ export function MatchesTab({ db, refresh }: { db: RecordsState; refresh: () => v
           })}
         </div>
       </aside>
-      <main className="stack">{current ? <MatchDetail key={current.id} db={db} m={current} refresh={refresh} /> : <p className="muted">左の「新しいマッチ」から始めてください。</p>}</main>
+      <main className="stack">{current ? <MatchDetail key={current.id} db={db} m={current} refresh={refresh} onKeep={() => setSel(current.id)} /> : <p className="muted">左の「新しいマッチ」から始めてください。</p>}</main>
     </div>
   );
 }
@@ -157,7 +157,7 @@ function NewMatch({ db, onCreated }: { db: RecordsState; onCreated: (id: string)
   );
 }
 
-function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; refresh: () => void }) {
+function MatchDetail({ db, m, refresh, onKeep }: { db: RecordsState; m: RecordMatch; refresh: () => void; onKeep: () => void }) {
   const s = matchScore(m);
   const [editN, setEditN] = useState<number | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -202,7 +202,7 @@ function MatchDetail({ db, m, refresh }: { db: RecordsState; m: RecordMatch; ref
             <a className="btn ghost small" style={{ textDecoration: "none" }} href={`/draft?match=${m.id}`}>ドラフト補助を見る</a>
             <span className="muted">{m.date} ・{KIND_LABEL[m.kind]}{m.event ? ` ・${m.event}` : ""}{m.round ? ` ${m.round}` : ""} ・BO{m.format}</span>
             {m.status === "live" ? (
-              <button className="btn ghost small" onClick={() => act({ action: "updateMatch", id: m.id, status: "done" }).then(refresh)}>マッチを終える</button>
+              <button className="btn ghost small" onClick={() => { onKeep(); act({ action: "updateMatch", id: m.id, status: "done" }).then(refresh); }}>マッチを終える</button>
             ) : (
               <button className="btn ghost small" onClick={() => act({ action: "updateMatch", id: m.id, status: "live" }).then(refresh)}>試合中に戻す</button>
             )}

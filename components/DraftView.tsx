@@ -5,9 +5,11 @@ import { CardImg, Deck } from "./CardImg";
 import { pct } from "./client";
 import {
   conflicts,
+  defaultMatch,
   findCombos,
   playerUsage,
   poolDecks,
+  recordedRows,
   usedInMatch,
   type ApiDeckRow,
   type DraftMatch,
@@ -134,8 +136,7 @@ export function DraftView() {
     () => [...(data?.matches ?? [])].sort((a, b) => (b.updatedAt ?? b.date).localeCompare(a.updatedAt ?? a.date)),
     [data],
   );
-  // 既定は試合中のマッチ（なければ最新）
-  const match = matches.find((m) => m.id === matchId) ?? matches.find((m) => m.status === "live") ?? matches[0];
+  const match = matches.find((m) => m.id === matchId) ?? defaultMatch(matches);
   const useApi = source !== "records";
   const ourApi = useApiDecks(match?.ourTag, useApi);
   const oppApi = useApiDecks(match?.oppTag, useApi);
@@ -155,6 +156,11 @@ export function DraftView() {
   const used = usedInMatch(match);
   const wins = match.games.filter((g) => g.result === "win").length;
   const losses = match.games.filter((g) => g.result === "loss").length;
+  // 候補が足りないときに使う、ほかの選手（今の相手も含む）のデッキ
+  const others = (tag: string, rivalTag: string, rivalApi: ApiDeckRow[]) => {
+    const rows = recordedRows(data.matches, tag);
+    return poolDecks({ ...rows, [rivalTag]: [...(rows[rivalTag] ?? []), ...rivalApi] });
+  };
   const next = gamesAfterCurrent(match);
   const decided = isDecided(match);
   const setResult = async (n: number, result: "win" | "loss") => {
@@ -236,8 +242,8 @@ export function DraftView() {
       </div>
 
       <DraftAdvice
-        our={{ tag: match.ourTag, usage: ourUsage, used: used.our, past: pastGames(data.matches, match.ourTag) }}
-        opp={{ tag: match.oppTag, usage: oppUsage, used: used.opp, past: pastGames(data.matches, match.oppTag) }}
+        our={{ tag: match.ourTag, usage: ourUsage, used: used.our, past: pastGames(data.matches, match.ourTag), others: others(match.ourTag, match.oppTag, oppApi.rows) }}
+        opp={{ tag: match.oppTag, usage: oppUsage, used: used.opp, past: pastGames(data.matches, match.oppTag), others: others(match.oppTag, match.ourTag, ourApi.rows) }}
         pool={pool}
         gamesAfter={next.after}
         nextNo={next.nextNo}

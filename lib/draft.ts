@@ -152,6 +152,29 @@ export function findCombos(groups: DeckGroup[], used: Set<string>, size: number,
   return out.sort((a, b) => b.total - a.total).slice(0, limit);
 }
 
+/**
+ * 最初に開くマッチ。試合中のマッチか、2-0 などで先に終わって試合が残っているマッチのうち、最後に更新したもの（なければ最新）。
+ * matches は更新の新しい順に渡す。
+ */
+export function defaultMatch(matches: DraftMatch[]): DraftMatch | undefined {
+  return matches.find((m) => m.status === "live" || (m.games.length > 0 && m.games.length < m.format)) ?? matches[0];
+}
+
+/** 保存した記録に出てくる選手ごとのデッキ（exceptTag の選手は除く）。poolDecks に渡す形 */
+export function recordedRows(matches: DraftMatch[], exceptTag: string): Record<string, ApiDeckRow[]> {
+  const out: Record<string, ApiDeckRow[]> = {};
+  const add = (tag: string, m: DraftMatch, deck: string[] | undefined, win: boolean | null, t?: string) => {
+    if (tag !== exceptTag && deck?.length === 8) (out[tag] ??= []).push({ battleTime: t ?? m.date, type: "", mode: "", deck, win });
+  };
+  for (const m of matches) {
+    for (const g of m.games) {
+      add(m.ourTag, m, g.ourDeck, g.result === null ? null : g.result === "win", g.battleTime);
+      add(m.oppTag, m, g.oppDeck, g.result === null ? null : g.result === "loss", g.battleTime);
+    }
+  }
+  return out;
+}
+
 export type PoolDeck = DeckGroup & { players: string[] };
 
 /** 複数の選手（プロ選手など）のバトルログのデッキをまとめ、使った人数・回数の多い順に返す */
