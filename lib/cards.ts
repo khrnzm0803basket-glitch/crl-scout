@@ -135,6 +135,11 @@ export function compareRarity(a: string, b: string): number {
   const el = (k: string) => byKey.get(baseKey(k))?.elixir ?? 99;
   return rarityRank(a) - rarityRank(b) || el(a) - el(b) || cardName(a).localeCompare(cardName(b), "ja");
 }
+/** エリクサー順（安い順、不明は最後）、同じエリクサーはレア度順。デッキ入力のカード一覧で使う */
+export function compareElixir(a: string, b: string): number {
+  const el = (k: string) => byKey.get(baseKey(k))?.elixir || 99;
+  return el(a) - el(b) || compareRarity(a, b);
+}
 export function sortByRarity(keys: string[]): string[] {
   return [...keys].sort(compareRarity);
 }

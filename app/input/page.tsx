@@ -1,8 +1,8 @@
 "use client";
 import { useMemo, useState } from "react";
-import { useSharedState, useAnalysis, post } from "@/components/client";
+import { useSharedState, post } from "@/components/client";
 import { CardImg } from "@/components/CardImg";
-import { allCards, baseKey, cardMatches, cardByKey, compareRarity, variantOf, withVariant, sortDeck } from "@/lib/cards";
+import { allCards, baseKey, cardMatches, cardByKey, compareElixir, variantOf, withVariant, sortDeck } from "@/lib/cards";
 import type { Variant } from "@/lib/types";
 import type { GameResult } from "@/lib/types";
 
@@ -15,7 +15,6 @@ export default function MobileInput() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const match = state?.match;
-  const { data } = useAnalysis(match?.opponentTag ?? null);
 
   // 他の試合で使ったカード
   const usedElsewhere = useMemo(
@@ -23,14 +22,8 @@ export default function MobileInput() {
     [match, editing],
   );
 
-  // 相手がよく使うカードを先頭に並べる
-  const ordered = useMemo(() => {
-    const rank = new Map((data?.cardUsage ?? []).map((c, i) => [c.key, i]));
-    const s = q;
-    return allCards().filter((c) => cardMatches(c, s)).sort(
-      (a, b) => (rank.get(a.key) ?? 999) - (rank.get(b.key) ?? 999) || compareRarity(a.key, b.key),
-    );
-  }, [data, q]);
+  // カードは常にエリクサー順に並べる
+  const ordered = allCards().filter((c) => cardMatches(c, q)).sort((a, b) => compareElixir(a.key, b.key));
 
   if (!state || !match) return <p style={{ padding: 16 }}>読み込み中…</p>;
 
