@@ -2,6 +2,7 @@ export type Card = {
   key: string;
   name: string; // 英語名（公式API）
   ja?: string; // 日本語名
+  nick?: string[]; // 俗称（先頭を画面の表示名に使う）
   elixir: number;
   type?: string;
   rarity: string;

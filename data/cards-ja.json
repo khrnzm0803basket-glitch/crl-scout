@@ -137,5 +137,155 @@
 "Rune Giant": "鍛冶屋ジャイアント",
 "Barbarian King": "バーバリアンキング",
 "Ronin": "浪人スサノオ"
+},
+"nickByName": {
+"Ice Spirit": [
+"アイスピ"
+],
+"Electro Spirit": [
+"エレスピ"
+],
+"Heal Spirit": [
+"ヒースピ"
+],
+"Fire Spirit": [
+"ファイスピ"
+],
+"Skeletons": [
+"スケ"
+],
+"Bats": [
+"コウモリ"
+],
+"Mirror": [
+"ミラー"
+],
+"Giant Snowball": [
+"雪玉"
+],
+"Spear Goblins": [
+"槍ゴブ"
+],
+"Ice Golem": [
+"アイゴレ"
+],
+"Suspicious Bush": [
+"ブッシュ"
+],
+"Wall Breakers": [
+"ウォール"
+],
+"Goblin Curse": [
+"呪い"
+],
+"Barbarian Barrel": [
+"樽"
+],
+"The Log": [
+"ウッド"
+],
+"Minions": [
+"ガゴ"
+],
+"Goblin Gang": [
+"ギャング"
+],
+"Skeleton Barrel": [
+"スケバレ"
+],
+"Royal Delivery": [
+"デリバリー"
+],
+"Firecracker": [
+"ロケ砲"
+],
+"Earthquake": [
+"クエイク"
+],
+"Elixir Golem": [
+"エリゴレ"
+],
+"Mega Minion": [
+"メガゴ"
+],
+"Dart Goblin": [
+"吹き矢"
+],
+"Goblin Barrel": [
+"ゴブバレ",
+"バレル"
+],
+"Skeleton Army": [
+"スケ部"
+],
+"Tornado": [
+"トルネ"
+],
+"Guards": [
+"盾戦"
+],
+"Ice Wizard": [
+"アイウィズ"
+],
+"Bandit": [
+"ユーノ"
+],
+"Royal Ghost": [
+"ゴースト"
+],
+"Fisherman": [
+"トリトン"
+],
+"Little Prince": [
+"リトプリ"
+],
+"Skeleton Dragons": [
+"スケドラ"
+],
+"Minion Giant": [
+"ガゴジャイ"
+],
+"Goblin Hut": [
+"ゴブ小屋"
+],
+"Goblin Cage": [
+"ゴブ檻"
+],
+"Goblin Demolisher": [
+"ダイナマイト"
+],
+"Battle Healer": [
+"ヒーラー"
+],
+"Fireball": [
+"ファイボ"
+],
+"Musketeer": [
+"マスケ"
+],
+"Battle Ram": [
+"攻城"
+],
+"Goblin Drill": [
+"ドリル"
+],
+"Dark Prince": [
+"ダクプリ"
+],
+"Baby Dragon": [
+"ベビドラ"
+],
+"Rune Giant": [
+"鍛冶ジャイ"
+],
+"Inferno Dragon": [
+"インドラ"
+],
+"Electro Wizard": [
+"エレキ"
+],
+"Night Witch": [
+"ダクネ"
+]
 }
 }
