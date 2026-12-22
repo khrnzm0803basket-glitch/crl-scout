@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { CardImg, Deck } from "@/components/CardImg";
 import { pct } from "@/components/client";
 import type { MatchKind } from "@/lib/records";
-import { archetypeLabel, gamesOf, report, winRate, type Tally } from "@/lib/recordAnalysis";
+import { archetypeLabel, archetypeOf, gamesOf, report, winRate, type DeckTally, type Tally } from "@/lib/recordAnalysis";
 import { playerLabel, SIDE_LABEL, KIND_LABEL, type RecordsState } from "./useRecords";
 
 const MIN_GAMES = 3; // これ未満の勝率は参考値として薄く出す（推測の閾値）
@@ -85,7 +85,7 @@ export function AnalysisTab({ db }: { db: RecordsState }) {
 
             <section className="panel">
               <h2>デッキの型ごとの強みと弱み</h2>
-              <p className="muted" style={{ marginTop: -4 }}>型は勝ち筋カードで自動判定。きつかった・刺さったカードは記録した選手側の入力から集計します。</p>
+              <p className="muted" style={{ marginTop: -4 }}>型は勝ち筋カードで自動判定。勝ち筋カードがないデッキは、一番重いユニットの名前で表示します。きつかった・刺さったカードは記録した選手側の入力から集計します。</p>
               <table>
                 <thead>
                   <tr><th>型</th><th>試合</th><th>勝率</th><th>きつかった相手カード</th><th>刺さった自分のカード</th><th>相手の型ごと</th></tr>
@@ -103,6 +103,8 @@ export function AnalysisTab({ db }: { db: RecordsState }) {
                   ))}
                 </tbody>
               </table>
+              <NoWinCon title="勝ち筋カードがないデッキの内訳（この選手）" xs={r.noWinCon.mine} />
+              <NoWinCon title="勝ち筋カードがないデッキの内訳（相手）" xs={r.noWinCon.opp} />
             </section>
 
             <section className="panel">
@@ -154,6 +156,27 @@ export function AnalysisTab({ db }: { db: RecordsState }) {
 function Rate({ t }: { t: Tally }) {
   const r = winRate(t);
   return <span className={t.decided < MIN_GAMES ? "muted" : r !== null && r >= 0.5 ? "res-win" : "res-loss"}>{pct(r)}<span className="muted">（{t.wins}-{t.decided - t.wins}）</span></span>;
+}
+function NoWinCon({ title, xs }: { title: string; xs: DeckTally[] }) {
+  if (!xs.length) return null;
+  return (
+    <details style={{ marginTop: 10 }}>
+      <summary style={{ cursor: "pointer" }}>{title}: {xs.reduce((a, x) => a + x.games, 0)}試合</summary>
+      <table>
+        <thead><tr><th>表示名</th><th>デッキ</th><th>試合</th><th>この選手の勝率</th></tr></thead>
+        <tbody>
+          {xs.map((x) => (
+            <tr key={x.key}>
+              <td><b>{archetypeLabel(archetypeOf(x.deck))}</b></td>
+              <td><Deck cards={x.deck} size={30} /></td>
+              <td>{x.games}</td>
+              <td><Rate t={x} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  );
 }
 function Counts({ xs }: { xs: { key: string; count: number }[] }) {
   if (!xs.length) return <span className="muted">-</span>;

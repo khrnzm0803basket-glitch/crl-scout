@@ -1,22 +1,34 @@
 // 記録データからの集計（担当選手の振り返りとプロ選手の傾向）。画面側で計算する。
-import { baseKey, cardName } from "./cards";
+import { baseKey, cardByKey, cardName } from "./cards";
+import { cardKind } from "./draftAdvice";
 import { battleIndex } from "./dupes";
 import type { MatchKind, RecordMatch, RecordsDB } from "./records";
 
 // デッキの型は勝ち筋カードで決める。上にあるほど優先（推測の並び。運用で直す）
 export const WIN_CONDITIONS = [
-  "golem", "lava-hound", "electro-giant", "elixir-golem", "giant", "goblin-giant", "royal-giant", "three-musketeers",
+  "golem", "lava-hound", "electro-giant", "elixir-golem", "giant", "goblin-giant", "royal-giant", "minion-giant", "three-musketeers",
   "x-bow", "mortar", "graveyard", "goblin-drill", "balloon", "royal-hogs", "hog-rider", "ram-rider", "battle-ram",
   "miner", "goblin-barrel", "wall-breakers", "skeleton-barrel", "sparky", "mega-knight", "pekka", "giant-skeleton",
   "royal-recruits", "elite-barbarians",
+  "rune-giant", // 他の勝ち筋の補助で入ることも多いので最後に見る
 ];
 
+/** 型の代表カード。勝ち筋カードがないデッキは一番重いユニット（なければ建物、呪文）で呼ぶ。デッキが空なら "" */
 export function archetypeOf(deck: string[]): string {
-  const keys = new Set(deck.map(baseKey));
-  return WIN_CONDITIONS.find((w) => keys.has(w)) ?? "other";
+  const keys = [...new Set(deck.map(baseKey))];
+  return WIN_CONDITIONS.find((w) => keys.includes(w)) ?? keys.sort(compareMain)[0] ?? "";
+}
+const KIND_ORDER = { troop: 0, building: 1, spell: 2 };
+function compareMain(a: string, b: string): number {
+  const el = (k: string) => cardByKey(k)?.elixir ?? 0;
+  return KIND_ORDER[cardKind(a)] - KIND_ORDER[cardKind(b)] || el(b) - el(a) || a.localeCompare(b);
 }
 export function archetypeLabel(a: string): string {
-  return a === "other" ? "その他" : `${cardName(a)}`;
+  return a ? cardName(a) : "不明";
+}
+/** 勝ち筋カードがなく、代表カードの名前で呼んでいる型か */
+export function isFallbackArch(a: string): boolean {
+  return !WIN_CONDITIONS.includes(a);
 }
 
 /** 選手から見た1戦（ourTag 側でも oppTag 側でも、その選手が「自分」になるようにそろえる） */
@@ -137,6 +149,8 @@ export type ArchReport = Tally & {
   vs: Tally[]; // 相手の型ごとの成績
 };
 
+export type DeckTally = Tally & { deck: string[] };
+
 export type PlayerReport = {
   games: number;
   played: number; // デッキを記録した試合数
@@ -146,8 +160,9 @@ export type PlayerReport = {
   wins: number;
   decided: number;
   cards: Tally[]; // カード採用率（通常・進化・ヒーローは同じカード）
-  decks: (Tally & { deck: string[] })[]; // 同じ8枚のデッキ
+  decks: DeckTally[]; // 同じ8枚のデッキ
   archetypes: ArchReport[];
+  noWinCon: { mine: DeckTally[]; opp: DeckTally[] }; // 勝ち筋カードがないデッキの内訳（勝敗はどちらもこの選手から見たもの）
   oppHard: { key: string; count: number }[]; // 全体できつかった相手カード
   byGameNo: { n: number; games: number; wins: number; decided: number; archs: Tally[]; cards: Tally[] }[]; // デュエル内の何戦目ごとの合計（勝敗・出した型・使ったカード）
   afterWin: Tally[]; // 勝った直後に出した型
@@ -171,10 +186,13 @@ export function report(games: PGame[]): PlayerReport {
   }
 
   const deckKey = (d: string[]) => d.map(baseKey).sort().join(",");
-  const decks = tally(games.filter((g) => g.myDeck.length === 8), (g) => [deckKey(g.myDeck)]).map((t) => ({
-    ...t,
-    deck: games.find((g) => g.myDeck.length === 8 && deckKey(g.myDeck) === t.key)!.myDeck,
-  }));
+  const deckTally = (gs: PGame[], deckOf: (g: PGame) => string[]): DeckTally[] =>
+    tally(gs, (g) => [deckKey(deckOf(g))]).map((t) => ({ ...t, deck: deckOf(gs.find((g) => deckKey(deckOf(g)) === t.key)!) }));
+  const decks = deckTally(games.filter((g) => g.myDeck.length === 8), (g) => g.myDeck);
+  const noWinCon = {
+    mine: deckTally(games.filter((g) => g.myDeck.length && isFallbackArch(g.myArch)), (g) => g.myDeck),
+    opp: deckTally(games.filter((g) => g.oppDeck.length && isFallbackArch(g.oppArch)), (g) => g.oppDeck),
+  };
 
   const archs = tally(games.filter((g) => g.myDeck.length), (g) => [g.myArch]).map((t) => {
     const gs = games.filter((g) => g.myArch === t.key);
@@ -225,6 +243,7 @@ export function report(games: PGame[]): PlayerReport {
     cards: tally(played, (g) => g.myDeck.map(baseKey)),
     decks,
     archetypes: archs,
+    noWinCon,
     oppHard: count(games.flatMap((g) => g.hardCards.map(baseKey))),
     byGameNo,
     afterWin: tally(played.filter((g) => g.prevResult === "win"), (g) => [g.myArch]),
