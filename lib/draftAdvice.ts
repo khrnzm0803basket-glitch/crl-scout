@@ -150,6 +150,7 @@ type Input = {
   oppUsage: Usage;
   oppUsed: Set<string>;
   pool: PoolDeck[]; // プロ選手のバトル履歴
+  others?: PoolDeck[]; // 記録にあるほかの選手のデッキ。候補が足りないときだけ使う
   gamesAfter: number; // 次の試合を含め、この後に組むデッキ数
   past: PastGame[];
   name: (tag: string) => string;
@@ -172,7 +173,19 @@ function replacement(out: string, taken: Set<string>, cardRate: Map<string, numb
   return best?.k ?? null;
 }
 
+/**
+ * おすすめデッキ。自分の使ったデッキとプロ選手のデッキから出し、足りない分はほかの選手のデッキで補う
+ * （2試合目までに手持ちのカードを使い切っていても、何も出ないことがないようにする）。
+ */
 export function recommendDecks(inp: Input, limit = 5): DeckRec[] {
+  const main = rankDecks(inp, limit);
+  if (main.length >= limit || !inp.others?.length) return main;
+  const seen = new Set(main.map((r) => r.id));
+  const extra = rankDecks({ ...inp, pool: inp.others }, limit * 2).filter((r) => !seen.has(r.id));
+  return [...main, ...extra].slice(0, limit);
+}
+
+function rankDecks(inp: Input, limit: number): DeckRec[] {
   const { usage, used, opp, pool, gamesAfter, past } = inp;
   if (gamesAfter <= 0) return [];
   const cardRate = new Map(usage.cards.map((c) => [c.key, c.rate]));
@@ -230,7 +243,7 @@ export function recommendDecks(inp: Input, limit = 5): DeckRec[] {
       score += (wr - 0.5) * 2;
       reasons.push(`このデッキを${selfCount}回使用${selfDecided > 0 ? `・${selfWins}勝${selfDecided - selfWins}敗` : ""}`);
     } else if (familiarity >= 0.25) reasons.push(`使い慣れたカードが多い（平均採用率 ${pctText(familiarity)}）`);
-    if (pro && pro.players.length > 0) reasons.push(`プロ選手 ${pro.players.map(inp.name).join("・")} が使用`);
+    if (pro && pro.players.length > 0) reasons.push(`${inp.pool === inp.others ? "ほかの選手" : "プロ選手"} ${pro.players.map(inp.name).join("・")} が使用`);
 
     // 相手の傾向との相性：同じ主軸で戦った記録のうち、相手がまだ使える主軸との対戦成績
     const myWin = keys.filter(isWinCondition);

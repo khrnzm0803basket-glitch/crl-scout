@@ -7,7 +7,7 @@ import type { PoolDeck, Usage } from "@/lib/draft";
 import { cardName } from "@/lib/cards";
 import { coreCards, readOpponent, recommendDecks, type CoreCard, type PastGame } from "@/lib/draftAdvice";
 
-type SideData = { tag: string; usage: Usage; used: Set<string>; past: PastGame[] };
+type SideData = { tag: string; usage: Usage; used: Set<string>; past: PastGame[]; others: PoolDeck[] };
 
 export function DraftAdvice({
   our,
@@ -52,6 +52,7 @@ export function DraftAdvice({
     oppUsage: them.usage,
     oppUsed: them.used,
     pool,
+    others: me.others,
     gamesAfter,
     past: me.past,
     name,
@@ -75,7 +76,7 @@ export function DraftAdvice({
       <p className="muted" style={{ margin: "4px 0 0" }}>
         {decided ? `デュエルの勝敗は決まっていますが、第${nextNo}試合もあるものとして出しています。` : ""}
         {current ? "勝敗待ちの試合のデッキも使用済みとして計算しています。" : ""}
-        この後に組むデッキは最大{gamesAfter}つ。記録・API・プロ選手のデッキから、まだ使えるカードで組めるもの（2枚までなら入れ替え）を並べています。
+        この後に組むデッキは最大{gamesAfter}つ。記録・API・プロ選手のデッキから、まだ使えるカードで組めるもの（2枚までなら入れ替え）を並べています。足りないときは、ほかの選手のデッキも出します。
       </p>
 
       <div className="draft-cols" style={{ marginTop: 10 }}>
