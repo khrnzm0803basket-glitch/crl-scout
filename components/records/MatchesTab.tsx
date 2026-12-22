@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Deck } from "@/components/CardImg";
 import { baseKey, cardName } from "@/lib/cards";
 import { matchScore, type MatchKind, type RecordGame, type RecordMatch } from "@/lib/records";
-import { gamesOf, report } from "@/lib/recordAnalysis";
 import { act, playerLabel, KIND_LABEL, type RecordsState } from "./useRecords";
 import { DeckPicker, CardChooser } from "./DeckPicker";
 
@@ -289,9 +288,6 @@ function GameEditor({ db, m, n, onDone, onCancel }: { db: RecordsState; m: Recor
   const others = m.games.filter((g) => g.n !== n);
   const usedOpp = new Set(others.flatMap((g) => g.oppDeck.map(baseKey)));
   const usedOur = new Set(others.flatMap((g) => g.ourDeck.map(baseKey)));
-  // それぞれの選手がよく使うカードを先頭に
-  const rankOpp = useMemo(() => report(gamesOf(db, m.oppTag, ["practice", "tournament"])).cards.map((c) => c.key), [db, m.oppTag]);
-  const rankOur = useMemo(() => report(gamesOf(db, m.ourTag, ["practice", "tournament"])).cards.map((c) => c.key), [db, m.ourTag]);
 
   const save = async () => {
     setSaving(true);
@@ -317,9 +313,9 @@ function GameEditor({ db, m, n, onDone, onCancel }: { db: RecordsState; m: Recor
         <button className={`chip ${side === "our" ? "on" : ""}`} onClick={() => setSide("our")}>自分のデッキ {ourDeck.length}/8</button>
       </div>
       {side === "opp" ? (
-        <DeckPicker value={oppDeck} onChange={setOppDeck} rank={rankOpp} used={usedOpp} />
+        <DeckPicker value={oppDeck} onChange={setOppDeck} used={usedOpp} />
       ) : (
-        <DeckPicker value={ourDeck} onChange={setOurDeck} rank={rankOur} used={usedOur} />
+        <DeckPicker value={ourDeck} onChange={setOurDeck} used={usedOur} />
       )}
       <div className="row">
         <button className={`btn win big ${result === "win" ? "selected" : ""}`} onClick={() => setResult(result === "win" ? null : "win")}>{playerLabel(db, m.ourTag)} 勝ち</button>

@@ -1,19 +1,13 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { CardImg } from "@/components/CardImg";
-import { allCards, baseKey, cardMatches, cardByKey, compareRarity, sortByRarity, variantOf, withVariant, sortDeck } from "@/lib/cards";
+import { allCards, baseKey, cardMatches, cardByKey, compareElixir, sortByRarity, variantOf, withVariant, sortDeck } from "@/lib/cards";
 import type { Variant } from "@/lib/types";
 
-/** デッキ8枚の入力。rank の順にカードを並べ、used のカードは暗くする（同じマッチで使用済み） */
-export function DeckPicker({ value, onChange, rank = [], used = new Set<string>() }: { value: string[]; onChange: (d: string[]) => void; rank?: string[]; used?: Set<string> }) {
+/** デッキ8枚の入力。カードは常にエリクサー順に並べ、used のカードは暗くする（同じマッチで使用済み） */
+export function DeckPicker({ value, onChange, used = new Set<string>() }: { value: string[]; onChange: (d: string[]) => void; used?: Set<string> }) {
   const [q, setQ] = useState("");
-  const ordered = useMemo(() => {
-    const r = new Map(rank.map((k, i) => [k, i]));
-    const s = q;
-    return allCards()
-      .filter((c) => cardMatches(c, s))
-      .sort((a, b) => (r.get(a.key) ?? 999) - (r.get(b.key) ?? 999) || compareRarity(a.key, b.key));
-  }, [rank, q]);
+  const ordered = allCards().filter((c) => cardMatches(c, q)).sort((a, b) => compareElixir(a.key, b.key));
   const inDeck = new Set(value.map(baseKey));
   const toggle = (k: string) => {
     const b = baseKey(k);
