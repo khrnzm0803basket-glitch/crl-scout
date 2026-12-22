@@ -53,7 +53,7 @@ export type RecordsDB = {
   updatedAt: string;
 };
 
-export function matchScore(m: Pick<RecordMatch, "games">): { wins: number; losses: number } {
+export function matchScore(m: { games: Pick<RecordGame, "result">[] }): { wins: number; losses: number } {
   let wins = 0;
   let losses = 0;
   for (const g of m.games) {
@@ -64,7 +64,7 @@ export function matchScore(m: Pick<RecordMatch, "games">): { wins: number; losse
 }
 
 /** どちらかが過半数を取ったか */
-export function isDecided(m: Pick<RecordMatch, "games" | "format">): boolean {
+export function isDecided(m: { games: Pick<RecordGame, "result">[]; format: RecordMatch["format"] }): boolean {
   const { wins, losses } = matchScore(m);
   const need = Math.ceil(m.format / 2);
   return wins >= need || losses >= need;

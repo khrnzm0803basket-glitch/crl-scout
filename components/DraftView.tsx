@@ -6,7 +6,6 @@ import { pct } from "./client";
 import {
   conflicts,
   findCombos,
-  gamesLeft,
   playerUsage,
   poolDecks,
   usedInMatch,
@@ -19,6 +18,9 @@ import {
 } from "@/lib/draft";
 import { cardName, sortByRarity } from "@/lib/cards";
 import { gamesAfterCurrent, pastGames } from "@/lib/draftAdvice";
+import { isDecided } from "@/lib/records";
+import { act } from "./records/useRecords";
+import { ResultButtons } from "./records/ResultButtons";
 import { DraftAdvice } from "./DraftAdvice";
 
 type RecordPlayer = { tag: string; name?: string; team?: string; side?: "own" | "pro" | "opponent" };
@@ -76,7 +78,7 @@ function useRecords(intervalMs = 3000) {
     const id = setInterval(load, intervalMs);
     return () => clearInterval(id);
   }, [load, intervalMs]);
-  return { data, error };
+  return { data, error, reload: load };
 }
 
 /** 指定したプロ選手それぞれのバトルログを取る */
@@ -117,8 +119,14 @@ function useProDecks(tags: string[]) {
 }
 
 export function DraftView() {
-  const { data, error } = useRecords();
+  const { data, error, reload } = useRecords();
   const [matchId, setMatchId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // 記録の入力画面から来たときは、そのマッチを開く（/draft?match=…）
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("match");
+    if (id) setMatchId(id);
+  }, []);
   const [kind, setKind] = useState<KindFilter>("all");
   const [source, setSource] = useState<SourceFilter>("both");
 
@@ -147,8 +155,17 @@ export function DraftView() {
   const used = usedInMatch(match);
   const wins = match.games.filter((g) => g.result === "win").length;
   const losses = match.games.filter((g) => g.result === "loss").length;
-  const left = gamesLeft(match.format, wins, losses);
-  const next = gamesAfterCurrent(match, left);
+  const next = gamesAfterCurrent(match);
+  const decided = isDecided(match);
+  const setResult = async (n: number, result: "win" | "loss") => {
+    try {
+      await act({ action: "setGame", matchId: match.id, n, game: { result } });
+      setSaveError(null);
+    } catch (e) {
+      setSaveError((e as Error).message);
+    }
+    reload();
+  };
   const ourUsage = playerUsage(data.matches, match.ourTag, kind, undefined, ourApi.rows, source);
   const oppUsage = playerUsage(data.matches, match.oppTag, kind, undefined, oppApi.rows, source);
   const pool = poolDecks(proApi.rowsByTag);
@@ -170,7 +187,7 @@ export function DraftView() {
             <span>
               自チーム <b className="res-win">{wins}</b> - <b className="res-loss">{losses}</b>
             </span>
-            <span className="muted">{left > 0 ? `残り最大${left}試合` : "決着済み"}</span>
+            <span className="muted">{decided ? "決着済み" : `残り最大${next.after}試合`}</span>
           </div>
           <div className="chips">
             <span className="muted">採用率の集計：</span>
@@ -205,14 +222,17 @@ export function DraftView() {
         {match.games.map((g, i) => (
           <div key={i} className="draft-game">
             <b>第{i + 1}試合</b>
-            <span className={g.result === "win" ? "res-win" : g.result === "loss" ? "res-loss" : "muted"}>
-              {g.result === "win" ? "勝ち" : g.result === "loss" ? "負け" : "結果なし"}
-            </span>
+            {g.result ? (
+              <span className={g.result === "win" ? "res-win" : "res-loss"}>{g.result === "win" ? "勝ち" : "負け"}</span>
+            ) : (
+              <ResultButtons onPick={(r) => setResult(i + 1, r)} />
+            )}
             <Deck cards={g.ourDeck ?? []} size={36} />
             <span className="muted">vs</span>
             <Deck cards={g.oppDeck ?? []} size={36} />
           </div>
         ))}
+        {saveError && <p className="err" style={{ margin: 0 }}>{saveError}</p>}
       </div>
 
       <DraftAdvice
@@ -222,6 +242,7 @@ export function DraftView() {
         gamesAfter={next.after}
         nextNo={next.nextNo}
         current={next.current}
+        decided={decided}
         name={name}
       />
 
@@ -308,7 +329,7 @@ function SideView({ title, usage, used, left, apiError }: { title: string; usage
       <h2>{title}</h2>
       <p className="muted" style={{ margin: 0 }}>
         {usage.total}戦{usage.apiTotal > 0 ? `（記録 ${usage.total - usage.apiTotal}・API ${usage.apiTotal}）` : ""} ・ 勝率{" "}
-        {pct(usage.total ? usage.wins / usage.total : null)}
+        {pct(usage.decided ? usage.wins / usage.decided : null)}
       </p>
       {apiError && <p className="err" style={{ margin: 0 }}>APIのデッキを取れませんでした：{apiError}</p>}
 
@@ -330,7 +351,7 @@ function SideView({ title, usage, used, left, apiError }: { title: string; usage
       {ready.slice(0, 6).map((d) => (
         <div key={d.id} className="draft-deck">
           <Deck cards={d.deck} size={38} />
-          <span className="muted">{times(d)} ・ 勝率 {pct(d.wins / d.count)}</span>
+          <span className="muted">{times(d)} ・ 勝率 {pct(d.decided ? d.wins / d.decided : null)}</span>
         </div>
       ))}
       {ready.length === 0 && <p className="muted">そのまま組めるデッキはありません</p>}
@@ -378,7 +399,7 @@ function PoolView({ title, decks, used, name }: { title: string; decks: PoolDeck
         <div key={d.id} className="draft-deck">
           <Deck cards={d.deck} size={38} />
           <span className="muted">
-            {d.players.map(name).join("・")} ・ {d.count}回 ・ 勝率 {pct(d.wins / d.count)}
+            {d.players.map(name).join("・")} ・ {d.count}回 ・ 勝率 {pct(d.decided ? d.wins / d.decided : null)}
           </span>
         </div>
       ))}

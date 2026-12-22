@@ -16,6 +16,7 @@ export function DraftAdvice({
   gamesAfter,
   nextNo,
   current,
+  decided,
   name,
 }: {
   our: SideData;
@@ -24,6 +25,7 @@ export function DraftAdvice({
   gamesAfter: number;
   nextNo: number;
   current: boolean;
+  decided: boolean;
   name: (tag: string) => string;
 }) {
   const [side, setSide] = useState<"our" | "opp">("our");
@@ -35,7 +37,7 @@ export function DraftAdvice({
       <div className="panel">
         <h2 style={{ margin: 0 }}>次の試合のおすすめ</h2>
         <p className="muted" style={{ marginBottom: 0 }}>
-          {current ? "今の試合が最後なので、この後に組むデッキはありません。" : "このマッチは決着済みです。"}
+          最後の試合まで入力済みなので、この後に組むデッキはありません。
         </p>
       </div>
     );
@@ -71,7 +73,8 @@ export function DraftAdvice({
         </div>
       </div>
       <p className="muted" style={{ margin: "4px 0 0" }}>
-        {current ? "進行中の試合のデッキも使用済みとして計算しています。" : ""}
+        {decided ? `デュエルの勝敗は決まっていますが、第${nextNo}試合もあるものとして出しています。` : ""}
+        {current ? "勝敗待ちの試合のデッキも使用済みとして計算しています。" : ""}
         この後に組むデッキは最大{gamesAfter}つ。記録・API・プロ選手のデッキから、まだ使えるカードで組めるもの（2枚までなら入れ替え）を並べています。
       </p>
 

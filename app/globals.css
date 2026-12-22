@@ -80,7 +80,7 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; }
 
 /* ドラフト補助 */
 .draft-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.draft-game { display: grid; grid-template-columns: 64px 56px auto 24px auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.draft-game { display: grid; grid-template-columns: 64px 96px auto 24px auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .draft-deck { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 4px 0; }
 .draft-combo { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; }
 @media (max-width: 900px) { .draft-cols { grid-template-columns: 1fr; } .draft-game { grid-template-columns: 1fr; } }

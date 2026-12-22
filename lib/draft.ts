@@ -26,10 +26,11 @@ export type DeckGroup = {
   count: number;
   apiCount: number; // count のうち、APIのバトルログから数えた回数
   wins: number;
+  decided: number; // count のうち、勝敗が分かっている回数（勝敗待ちの試合は勝率に入れない）
   lastDate: string;
 };
-export type CardRate = { key: string; count: number; rate: number; winRate: number | null };
-export type Usage = { total: number; apiTotal: number; wins: number; cards: CardRate[]; decks: DeckGroup[] };
+export type CardRate = { key: string; count: number; decided: number; rate: number; winRate: number | null };
+export type Usage = { total: number; apiTotal: number; wins: number; decided: number; cards: CardRate[]; decks: DeckGroup[] };
 
 /**
  * 保存した記録から、ある選手の採用率を出す。
@@ -44,7 +45,7 @@ export function playerUsage(
   apiRows: ApiDeckRow[] = [],
   source: SourceFilter = "records",
 ): Usage {
-  const rows: { deck: string[]; win: boolean; date: string; api?: boolean }[] = [];
+  const rows: { deck: string[]; win: boolean | null; date: string; api?: boolean }[] = [];
   const recorded = new Set<string>();
   for (const m of matches) {
     if (m.ourTag === tag || m.oppTag === tag) m.games.forEach((g) => g.battleTime && recorded.add(g.battleTime));
@@ -57,21 +58,22 @@ export function playerUsage(
     for (const g of m.games) {
       const deck = asOur ? g.ourDeck : g.oppDeck;
       if (!deck?.length) continue;
-      rows.push({ deck, win: asOur ? g.result === "win" : g.result === "loss", date: m.date });
+      rows.push({ deck, win: g.result ? (g.result === "win") === asOur : null, date: m.date });
     }
   }
   if (source !== "records") {
     for (const r of apiRows) {
       if (recorded.has(r.battleTime) || !r.deck?.length) continue;
-      rows.push({ deck: r.deck, win: r.win === true, date: r.battleTime.slice(0, 10), api: true });
+      rows.push({ deck: r.deck, win: r.win, date: r.battleTime.slice(0, 10), api: true });
     }
   }
-  const cardMap = new Map<string, { count: number; wins: number }>();
+  const cardMap = new Map<string, { count: number; wins: number; decided: number }>();
   const deckMap = new Map<string, DeckGroup>();
   for (const r of rows) {
     for (const k of new Set(r.deck.map(baseKey))) {
-      const c = cardMap.get(k) ?? { count: 0, wins: 0 };
+      const c = cardMap.get(k) ?? { count: 0, wins: 0, decided: 0 };
       c.count++;
+      if (r.win !== null) c.decided++;
       if (r.win) c.wins++;
       cardMap.set(k, c);
     }
@@ -81,20 +83,22 @@ export function playerUsage(
     if (g) {
       g.count++;
       if (r.api) g.apiCount++;
+      if (r.win !== null) g.decided++;
       if (r.win) g.wins++;
       if (r.date >= g.lastDate) {
         g.lastDate = r.date;
         g.deck = r.deck;
       }
-    } else deckMap.set(id, { id, deck: r.deck, count: 1, apiCount: r.api ? 1 : 0, wins: r.win ? 1 : 0, lastDate: r.date });
+    } else deckMap.set(id, { id, deck: r.deck, count: 1, apiCount: r.api ? 1 : 0, wins: r.win ? 1 : 0, decided: r.win !== null ? 1 : 0, lastDate: r.date });
   }
   const total = rows.length;
   return {
     total,
     apiTotal: rows.filter((r) => r.api).length,
     wins: rows.filter((r) => r.win).length,
+    decided: rows.filter((r) => r.win !== null).length,
     cards: [...cardMap.entries()]
-      .map(([key, c]) => ({ key, count: c.count, rate: c.count / total, winRate: c.wins / c.count }))
+      .map(([key, c]) => ({ key, count: c.count, decided: c.decided, rate: c.count / total, winRate: c.decided ? c.wins / c.decided : null }))
       .sort((a, b) => b.count - a.count),
     decks: [...deckMap.values()].sort((a, b) => b.count - a.count || b.lastDate.localeCompare(a.lastDate)),
   };
@@ -148,13 +152,6 @@ export function findCombos(groups: DeckGroup[], used: Set<string>, size: number,
   return out.sort((a, b) => b.total - a.total).slice(0, limit);
 }
 
-/** シリーズの残り試合数（BO3なら2勝で終わり） */
-export function gamesLeft(bestOf: number, wins: number, losses: number): number {
-  const need = Math.ceil(bestOf / 2);
-  if (wins >= need || losses >= need) return 0;
-  return need - wins + (need - losses) - 1;
-}
-
 export type PoolDeck = DeckGroup & { players: string[] };
 
 /** 複数の選手（プロ選手など）のバトルログのデッキをまとめ、使った人数・回数の多い順に返す */
@@ -169,13 +166,14 @@ export function poolDecks(rowsByTag: Record<string, ApiDeckRow[]>): PoolDeck[] {
       if (g) {
         g.count++;
         g.apiCount++;
+        if (r.win !== null) g.decided++;
         if (r.win) g.wins++;
         if (!g.players.includes(tag)) g.players.push(tag);
         if (date >= g.lastDate) {
           g.lastDate = date;
           g.deck = r.deck;
         }
-      } else map.set(id, { id, deck: r.deck, count: 1, apiCount: 1, wins: r.win ? 1 : 0, lastDate: date, players: [tag] });
+      } else map.set(id, { id, deck: r.deck, count: 1, apiCount: 1, wins: r.win ? 1 : 0, decided: r.win !== null ? 1 : 0, lastDate: date, players: [tag] });
     }
   }
   return [...map.values()].sort(
