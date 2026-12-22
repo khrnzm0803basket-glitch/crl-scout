@@ -1,5 +1,6 @@
 // ドラフト補助の計算。デッキは通常・進化・ヒーローを同じカードとして扱う
 import { baseKey } from "./cards";
+import { duplicateMatchIds } from "./dupes";
 
 // 選手データ（lib/records.ts の RecordMatch）のうち、ドラフト補助が使う部分
 export type DraftGame = { ourDeck: string[]; oppDeck: string[]; result: "win" | "loss" | null; battleTime?: string; hardCards?: string[] };
@@ -46,11 +47,15 @@ export function playerUsage(
   source: SourceFilter = "records",
 ): Usage {
   const rows: { deck: string[]; win: boolean | null; date: string; api?: boolean }[] = [];
-  const recorded = new Set<string>();
+  // APIのデッキは2人の組が分からないので、その選手の記録の時刻と2分以内なら取り込み済みとみなす
+  const recordedMs: number[] = [];
   for (const m of matches) {
-    if (m.ourTag === tag || m.oppTag === tag) m.games.forEach((g) => g.battleTime && recorded.add(g.battleTime));
+    if (m.ourTag === tag || m.oppTag === tag) m.games.forEach((g) => g.battleTime && recordedMs.push(Date.parse(g.battleTime)));
   }
+  const recorded = { has: (t: string) => recordedMs.some((x) => Math.abs(x - Date.parse(t)) <= 2 * 60_000) };
+  const dup = duplicateMatchIds(matches);
   for (const m of source === "api" ? [] : matches) {
+    if (dup.has(m.id)) continue;
     if (m.id === excludeMatchId || (kind !== "all" && m.kind !== kind)) continue;
     const asOur = m.ourTag === tag;
     const asOpp = m.oppTag === tag;
@@ -166,7 +171,9 @@ export function recordedRows(matches: DraftMatch[], exceptTag: string): Record<s
   const add = (tag: string, m: DraftMatch, deck: string[] | undefined, win: boolean | null, t?: string) => {
     if (tag !== exceptTag && deck?.length === 8) (out[tag] ??= []).push({ battleTime: t ?? m.date, type: "", mode: "", deck, win });
   };
+  const dup = duplicateMatchIds(matches);
   for (const m of matches) {
+    if (dup.has(m.id)) continue;
     for (const g of m.games) {
       add(m.ourTag, m, g.ourDeck, g.result === null ? null : g.result === "win", g.battleTime);
       add(m.oppTag, m, g.oppDeck, g.result === null ? null : g.result === "loss", g.battleTime);

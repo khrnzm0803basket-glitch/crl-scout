@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { readRecords, updateRecords } from "@/lib/recordStore";
 import { newId, normalizeTag } from "@/lib/store";
 import { getPlayer, isMock } from "@/lib/crApi";
+import { battleIndex } from "@/lib/dupes";
 import type { MatchKind, PlayerSide, RecordGame, RecordMatch, RecordsDB } from "@/lib/records";
 
 export const dynamic = "force-dynamic";
@@ -103,6 +104,13 @@ export async function POST(req: Request) {
           updatedAt: now,
         };
         const db = await updateRecords((db) => {
+          // すでに記録した対戦（相手側の選手で取り込んだものも含む）は入れない
+          if (m.games.some((g) => g.battleTime)) {
+            const idx = battleIndex();
+            for (const x of db.matches) for (const g of x.games) if (g.battleTime) idx.add(x.ourTag, x.oppTag, g.battleTime);
+            m.games = m.games.filter((g) => !g.battleTime || !idx.has(ourTag, oppTag, g.battleTime)).map((g, i) => ({ ...g, n: i + 1 }));
+            if (m.games.length === 0) throw new Error("この試合はすでに取り込み済みです");
+          }
           if (m.status === "live") for (const x of db.matches) if (x.status === "live" && x.ourTag === ourTag) x.status = "done";
           db.matches.push(m);
           return db;

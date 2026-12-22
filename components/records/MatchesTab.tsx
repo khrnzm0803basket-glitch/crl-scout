@@ -6,6 +6,7 @@ import { matchScore, type MatchKind, type RecordGame, type RecordMatch } from "@
 import { act, playerLabel, KIND_LABEL, type RecordsState } from "./useRecords";
 import { DeckPicker, CardChooser } from "./DeckPicker";
 import { ResultButtons } from "./ResultButtons";
+import { duplicateMatchIds, pairKey } from "@/lib/dupes";
 
 /** 並べ替え用の時刻。APIの対戦時刻があればそれ、なければ日付と作成時刻 */
 const whenOf = (m: RecordMatch) => {
@@ -22,21 +23,28 @@ const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 1
 export function MatchesTab({ db, refresh }: { db: RecordsState; refresh: () => void }) {
   const [sel, setSel] = useState<string | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // 両方の選手から取り込んで二重になったマッチは一覧に出さない（後から作られた方を重複とみなす）
+  const dupIds = useMemo(() => duplicateMatchIds(db.matches), [db.matches]);
   const sorted = useMemo(
-    () => [...db.matches].sort((a, b) => (a.status === b.status ? whenOf(b).localeCompare(whenOf(a)) : a.status === "live" ? -1 : 1)),
-    [db.matches],
+    () => db.matches.filter((m) => !dupIds.has(m.id)).sort((a, b) => (a.status === b.status ? whenOf(b).localeCompare(whenOf(a)) : a.status === "live" ? -1 : 1)),
+    [db.matches, dupIds],
   );
   const current = db.matches.find((m) => m.id === sel) ?? sorted.find((m) => m.status === "live") ?? null;
   // 「選手 vs 相手」ごとにまとめる。まとまりは新しい順、中のデュエルは古い順
   const groups = useMemo(() => {
     const map = new Map<string, RecordMatch[]>();
     for (const m of sorted) {
-      const k = `${m.ourTag}|${m.oppTag}`;
+      const k = pairKey(m.ourTag, m.oppTag); // 「A vs B」と「B vs A」は同じまとまり
       map.set(k, [...(map.get(k) ?? []), m]);
     }
     return [...map.entries()].map(([key, ms]) => ({ key, ms: [...ms].sort((a, b) => whenOf(a).localeCompare(whenOf(b))) }));
   }, [sorted]);
-  const curKey = current ? `${current.ourTag}|${current.oppTag}` : null;
+  const curKey = current ? pairKey(current.ourTag, current.oppTag) : null;
+  const removeDups = async () => {
+    if (!confirm(`重複して取り込まれたデュエル${dupIds.size}件を削除しますか？（もう一方の記録は残ります）`)) return;
+    for (const id of dupIds) await act({ action: "deleteMatch", id });
+    refresh();
+  };
 
   return (
     <div className="layout">
@@ -45,16 +53,24 @@ export function MatchesTab({ db, refresh }: { db: RecordsState; refresh: () => v
         <div>
           <h2>マッチ一覧</h2>
           {sorted.length === 0 && <p className="muted">まだ記録がありません。</p>}
+          {dupIds.size > 0 && (
+            <p className="muted" style={{ fontSize: 12 }}>
+              2人の両方から取り込んで重複したデュエルが{dupIds.size}件あります（一覧と分析には出していません）。{" "}
+              <button className="btn ghost small" onClick={removeDups}>重複を削除</button>
+            </p>
+          )}
           {groups.map(({ key, ms }) => {
-            const first = ms[0];
+            const first = ms[0]; // まとまりの見出しは一番古いデュエルの向きで出す
+            const flip = (m: RecordMatch) => m.ourTag !== first.ourTag;
             const isOpen = open[key] ?? key === curKey;
             let w = 0;
             let l = 0;
             for (const m of ms) {
               const s = matchScore(m);
               const need = Math.ceil(m.format / 2);
-              if (s.wins >= need) w++;
-              else if (s.losses >= need) l++;
+              const [mw, ml] = flip(m) ? [s.losses, s.wins] : [s.wins, s.losses];
+              if (mw >= need) w++;
+              else if (ml >= need) l++;
             }
             return (
               <div key={key} style={{ marginTop: 8 }}>
@@ -84,7 +100,7 @@ export function MatchesTab({ db, refresh }: { db: RecordsState; refresh: () => v
                           </span>
                           <span className="row" style={{ gap: 4 }}>
                             {m.status === "live" && <span className="cur">試合中</span>}
-                            <b>{s.wins}-{s.losses}</b>
+                            <b>{flip(m) ? `${s.losses}-${s.wins}` : `${s.wins}-${s.losses}`}</b>
                           </span>
                         </li>
                       );
@@ -166,8 +182,12 @@ function MatchDetail({ db, m, refresh, onKeep }: { db: RecordsState; m: RecordMa
   const editing = editN ?? (canAdd ? nextN : null);
 
   // 同じ2人のマッチを、マッチ一覧と同じく古い順に「デュエル1, 2…」と番号を振る。リマッチなどで試合を移すとき用
-  const pair = db.matches.filter((x) => x.ourTag === m.ourTag && x.oppTag === m.oppTag).sort((a, b) => whenOf(a).localeCompare(whenOf(b)));
-  const moveTargets = pair.map((x, i) => ({ ...x, no: i + 1 })).filter((x) => x.id !== m.id);
+  // 番号は一覧と同じ（重複を除き、向きに関係なく同じ2人のマッチを古い順）。移せるのは同じ向きのマッチだけ
+  const dupIds = duplicateMatchIds(db.matches);
+  const pair = db.matches
+    .filter((x) => !dupIds.has(x.id) && pairKey(x.ourTag, x.oppTag) === pairKey(m.ourTag, m.oppTag))
+    .sort((a, b) => whenOf(a).localeCompare(whenOf(b)));
+  const moveTargets = pair.map((x, i) => ({ ...x, no: i + 1 })).filter((x) => x.id !== m.id && x.ourTag === m.ourTag);
   const run = async (body: Record<string, unknown>) => {
     setMsg(null);
     try {
