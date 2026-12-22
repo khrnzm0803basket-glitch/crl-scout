@@ -11,6 +11,8 @@ const byName = new Map<string, Card>();
 // 日本語名。公式APIは英語名しか返さないので、IDか英語名から引く
 const JA_BY_ID = jaJson.byId as Record<string, string>;
 const JA_BY_NAME = jaJson.byName as Record<string, string>;
+// 俗称（Nozo指定）。英語名 → 俗称の一覧。先頭を表示名にし、どれでも検索できる
+const NICK_BY_NAME = jaJson.nickByName as Record<string, string[]>;
 function jaOf(c: Card): string | undefined {
   return c.ja ?? JA_BY_ID[String(c.id)] ?? JA_BY_NAME[c.name];
 }
@@ -27,7 +29,7 @@ export function normalizeSearch(s: string): string {
 export function cardMatches(c: Card, q: string): boolean {
   const s = normalizeSearch(q);
   if (!s) return true;
-  return [c.ja ?? "", c.name, c.key].some((x) => normalizeSearch(x).includes(s));
+  return [...(c.nick ?? []), c.ja ?? "", c.name, c.key].some((x) => normalizeSearch(x).includes(s));
 }
 
 function slug(name: string) {
@@ -39,6 +41,7 @@ export function registerCards(list: Card[]) {
     const prev = byId.get(c.id);
     const merged: Card = prev ? { ...prev, ...c, key: prev.key } : { ...c };
     merged.ja = jaOf(merged);
+    merged.nick = merged.nick ?? NICK_BY_NAME[merged.name];
     byId.set(merged.id, merged);
     byKey.set(merged.key, merged);
     byName.set(merged.name.toLowerCase(), merged);
@@ -95,7 +98,7 @@ export function cardByKey(key: string): Card | undefined {
 }
 export function cardName(key: string): string {
   const c = byKey.get(baseKey(key));
-  return c?.ja ?? c?.name ?? baseKey(key);
+  return c?.nick?.[0] ?? c?.ja ?? c?.name ?? baseKey(key);
 }
 export function cardIcon(key: string): string {
   const c = byKey.get(baseKey(key));
